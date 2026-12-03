@@ -551,6 +551,8 @@ export async function scheduleRoutes(app: FastifyInstance) {
         date: Date
         startTime: string
         endTime: string
+        startMin: number
+        endMin: number
       }> = []
 
       for (const slot of input) {
@@ -582,6 +584,8 @@ export async function scheduleRoutes(app: FastifyInstance) {
           date: dateFromIso(slot.date),
           startTime: match.startTime,
           endTime: match.endTime,
+          startMin: timeToMinutes(match.startTime),
+          endMin: timeToMinutes(match.endTime),
         })
       }
 

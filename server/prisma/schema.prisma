@@ -94,6 +94,8 @@ model RequestSlot {
   date      DateTime          @db.Date
   startTime String            @map("start_time")
   endTime   String            @map("end_time")
+  startMin  Int               @map("start_min")
+  endMin    Int               @map("end_min")
   status    RequestSlotStatus @default(PROPOSED)
   createdAt DateTime          @default(now()) @map("created_at")
 
