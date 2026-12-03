@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "dev:server": "npm --prefix server run dev",
     "build:server": "npm --prefix server run build",
-    "db:seed": "npm --prefix server run db:seed"
+    "db:seed": "npm --prefix server run db:seed",
+    "demo": "npm run build && npm run preview -- --host 0.0.0.0 --port 4173",
+    "demo:prepare": "npm --prefix server run demo:prepare",
+    "demo:clean": "npm --prefix server run demo:clean"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",
