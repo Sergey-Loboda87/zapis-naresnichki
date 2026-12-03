@@ -1,7 +1,12 @@
+import { Suspense } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Moon, Sun } from 'lucide-react'
 import { useThemeStore } from '@/app/store/theme'
 import { Button } from '@/components/ui/button'
+import {
+  useOfflineSync,
+  useOnlineStatus,
+} from '@/features/offline/useOffline'
 import { cn } from '@/lib/utils'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -15,6 +20,9 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export function AppLayout() {
   const theme = useThemeStore((state) => state.theme)
   const toggleTheme = useThemeStore((state) => state.toggle)
+  const online = useOnlineStatus()
+
+  useOfflineSync()
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -49,8 +57,21 @@ export function AppLayout() {
         </div>
       </header>
 
+      {!online && (
+        <div className="border-b bg-accent/60 px-4 py-2 text-center text-xs text-accent-foreground">
+          Нет сети. Каталог доступен из кэша, новые заявки сохранятся и
+          отправятся автоматически.
+        </div>
+      )}
+
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        <Outlet />
+        <Suspense
+          fallback={
+            <p className="text-sm text-muted-foreground">Загружаем экран…</p>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
 
       <footer className="border-t py-6 text-center text-sm text-muted-foreground">
