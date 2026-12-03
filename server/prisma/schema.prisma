@@ -101,3 +101,24 @@ model RequestSlot {
   @@index([date, status])
   @@map("request_slots")
 }
+
+enum PushAudience {
+  CLIENT
+  MASTER
+}
+
+model PushSubscription {
+  id         String       @id @default(cuid())
+  audience   PushAudience
+  endpoint   String
+  p256dh     String
+  auth       String
+  requestIds String[]     @default([]) @map("request_ids")
+  userAgent  String?      @map("user_agent")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  @@unique([endpoint, audience])
+  @@index([audience])
+  @@map("push_subscriptions")
+}

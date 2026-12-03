@@ -10,6 +10,7 @@ import {
   updateMasterRequestStatus,
 } from '@/api/requests'
 import { Button } from '@/components/ui/button'
+import { PushMasterCard } from '@/features/push/PushMasterCard'
 import { formatDate, formatDateTime } from '@/lib/date'
 import { formatPrice } from '@/lib/format'
 import {
@@ -107,6 +108,8 @@ export function MasterDashboardPage() {
           </Button>
         </div>
       </header>
+
+      <PushMasterCard />
 
       <Link
         to="/master/schedule"
