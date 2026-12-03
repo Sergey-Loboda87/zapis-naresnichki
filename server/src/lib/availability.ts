@@ -14,12 +14,14 @@ export interface DaySchedule {
 }
 
 export const DEFAULT_DAY_SCHEDULE: DaySchedule = {
-  startTime: '10:00',
-  endTime: '19:00',
+  startTime: '09:00',
+  endTime: '22:00',
   breakStart: null,
   breakEnd: null,
   isClosed: false,
 }
+
+export const STANDARD_SLOT_STARTS = ['09:00', '11:30', '14:30', '18:00']
 
 export function isTime(value: string) {
   return TIME_PATTERN.test(value)
@@ -78,7 +80,6 @@ export function computeFreeSlots(
   schedule: DaySchedule,
   blocked: TimeRange[],
   durationMin: number,
-  stepMin = 30,
 ): TimeRange[] {
   if (schedule.isClosed || durationMin <= 0) return []
 
@@ -104,19 +105,16 @@ export function computeFreeSlots(
     blocks,
   )
 
-  const slots: TimeRange[] = []
+  return STANDARD_SLOT_STARTS.flatMap((startTime) => {
+    const start = timeToMinutes(startTime)
+    const end = start + durationMin
 
-  for (const interval of freeIntervals) {
-    let start = interval.start
+    if (start < workStart || end > workEnd) return []
 
-    while (start + durationMin <= interval.end) {
-      slots.push({
-        startTime: minutesToTime(start),
-        endTime: minutesToTime(start + durationMin),
-      })
-      start += stepMin
-    }
-  }
+    const fits = freeIntervals.some(
+      (interval) => start >= interval.start && end <= interval.end,
+    )
 
-  return slots
+    return fits ? [{ startTime, endTime: minutesToTime(end) }] : []
+  })
 }

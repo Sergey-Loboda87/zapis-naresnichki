@@ -149,7 +149,7 @@ export function MasterRequestPage() {
         )
       }
 
-      if (slots.length >= 3) return slots
+      if (slots.length >= 4) return slots
 
       return [
         ...slots,
@@ -326,7 +326,8 @@ export function MasterRequestPage() {
                 : 'Предложить слоты'}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Выберите 2–3 свободных варианта — можно на разных днях.
+              Выберите 2–4 свободных варианта — можно на разных днях.
+              Стандартные старты: 09:00, 11:30, 14:30, 18:00.
               {proposedSlots.length > 0
                 ? ' Новое предложение заменит текущее.'
                 : ''}
@@ -437,7 +438,7 @@ export function MasterRequestPage() {
                         key={slot.startTime}
                         type="button"
                         onClick={() => toggleSlot(slot)}
-                        disabled={!selected && selectedSlots.length >= 3}
+                        disabled={!selected && selectedSlots.length >= 4}
                         className={cn(
                           'h-9 rounded-lg border px-2 text-sm transition-colors disabled:opacity-40',
                           selected
@@ -457,7 +458,7 @@ export function MasterRequestPage() {
           {selectedSlots.length > 0 && (
             <div className="space-y-2">
               <p className="text-sm font-medium">
-                Выбрано {selectedSlots.length} из 3
+                Выбрано {selectedSlots.length} из 4
               </p>
               <div className="flex flex-wrap gap-2">
                 {selectedSlots.map((slot) => (

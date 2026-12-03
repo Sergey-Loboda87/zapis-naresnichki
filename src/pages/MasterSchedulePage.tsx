@@ -36,8 +36,8 @@ const inputClass =
   'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60'
 
 const defaultScheduleForm = {
-  startTime: '10:00',
-  endTime: '19:00',
+  startTime: '09:00',
+  endTime: '22:00',
   breakStart: '',
   breakEnd: '',
   isClosed: false,
@@ -418,6 +418,10 @@ export function MasterSchedulePage() {
           )}
         </div>
 
+        <p className="text-xs text-muted-foreground">
+          Старты для предложения: 09:00, 11:30, 14:30, 18:00
+        </p>
+
         {loadingDay && (
           <p className="text-sm text-muted-foreground">Загружаем день…</p>
         )}
@@ -542,7 +546,7 @@ export function MasterSchedulePage() {
                   disabled={savingSchedule}
                   onClick={() => void handleResetSchedule()}
                 >
-                  Сбросить к 10:00–19:00
+                  Сбросить к 09:00–22:00
                 </Button>
               </div>
             </form>

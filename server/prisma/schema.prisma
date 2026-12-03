@@ -58,8 +58,8 @@ model Request {
 model ScheduleDay {
   id         String   @id @default(cuid())
   date       DateTime @unique @db.Date
-  startTime  String   @default("10:00") @map("start_time")
-  endTime    String   @default("19:00") @map("end_time")
+  startTime  String   @default("09:00") @map("start_time")
+  endTime    String   @default("22:00") @map("end_time")
   breakStart String?  @map("break_start")
   breakEnd   String?  @map("break_end")
   isClosed   Boolean  @default(false) @map("is_closed")
