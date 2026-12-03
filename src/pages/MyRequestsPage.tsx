@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { isNotFound } from '@/api/client'
 import { fetchRequestByToken } from '@/api/requests'
 import { Button } from '@/components/ui/button'
-import { formatDate, formatDateTime } from '@/lib/date'
-import { formatPrice } from '@/lib/format'
+import { formatDate, formatDateTime, formatSlotDate } from '@/lib/date'
+import { formatPrice, formatTimeRange } from '@/lib/format'
 import {
   getRequestTokens,
   removeRequestToken,
@@ -113,55 +113,80 @@ export function MyRequestsPage() {
       )}
 
       <div className="space-y-4">
-        {requests.map((request) => (
-          <article
-            key={request.publicToken}
-            className="space-y-3 rounded-2xl border bg-card p-5"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="font-medium">{request.service.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {formatPrice(request.service.price)}
+        {requests.map((request) => {
+          const confirmedSlot = request.slots.find(
+            (slot) => slot.status === 'CONFIRMED',
+          )
+          const proposedCount = request.slots.filter(
+            (slot) => slot.status === 'PROPOSED',
+          ).length
+
+          return (
+            <article
+              key={request.publicToken}
+              className="space-y-3 rounded-2xl border bg-card p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{request.service.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatPrice(request.service.price)}
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${requestStatusBadgeClass[request.status]}`}
+                >
+                  {requestStatusLabels[request.status]}
+                </span>
+              </div>
+
+              <dl className="grid gap-1 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">Желаемая дата</dt>
+                  <dd>{formatDate(request.desiredDate)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Имя</dt>
+                  <dd>{request.clientName}</dd>
+                </div>
+              </dl>
+
+              {request.comment && (
+                <p className="rounded-lg bg-secondary/50 p-3 text-sm">
+                  {request.comment}
                 </p>
-              </div>
-              <span
-                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${requestStatusBadgeClass[request.status]}`}
-              >
-                {requestStatusLabels[request.status]}
-              </span>
-            </div>
+              )}
 
-            <dl className="grid gap-1 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">Желаемая дата</dt>
-                <dd>{formatDate(request.desiredDate)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Имя</dt>
-                <dd>{request.clientName}</dd>
-              </div>
-            </dl>
+              {confirmedSlot ? (
+                <p className="rounded-lg bg-primary/5 p-3 text-sm">
+                  Запись подтверждена: {formatSlotDate(confirmedSlot.date)},{' '}
+                  {formatTimeRange(
+                    confirmedSlot.startTime,
+                    confirmedSlot.endTime,
+                  )}
+                </p>
+              ) : request.status === 'SLOTS_PROPOSED' &&
+                proposedCount > 0 ? (
+                <p className="rounded-lg bg-primary/5 p-3 text-sm">
+                  Предложено вариантов: {proposedCount} — выберите удобное
+                  время.
+                </p>
+              ) : null}
 
-            {request.comment && (
-              <p className="rounded-lg bg-secondary/50 p-3 text-sm">
-                {request.comment}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-              <p className="text-xs text-muted-foreground">
-                Создана {formatDateTime(request.createdAt)}
-              </p>
-              <Link
-                to={`/sent/${request.publicToken}`}
-                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Подробнее →
-              </Link>
-            </div>
-          </article>
-        ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <p className="text-xs text-muted-foreground">
+                  Создана {formatDateTime(request.createdAt)}
+                </p>
+                <Link
+                  to={`/sent/${request.publicToken}`}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Подробнее →
+                </Link>
+              </div>
+            </article>
+          )
+        })}
       </div>
     </section>
   )

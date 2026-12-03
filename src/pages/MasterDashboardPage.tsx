@@ -207,9 +207,17 @@ export function MasterDashboardPage() {
               )}
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              Создана {formatDateTime(request.createdAt)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Создана {formatDateTime(request.createdAt)}
+              </p>
+              <Link
+                to={`/master/requests/${request.id}`}
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Обработать →
+              </Link>
+            </div>
           </article>
         ))}
       </div>

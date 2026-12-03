@@ -71,12 +71,27 @@ docs/         архитектура, API, CJM (следующий этап)
 ## Текущий статус
 
 Работают каталог, карточка услуги, форма заявки, экран «Заявка отправлена»,
-история заявок клиента и панель мастера со сменой статуса. Токены заявок
-клиента хранятся в `localStorage`, поэтому история привязана к браузеру.
-Данные хранятся в PostgreSQL. Реализованные эндпоинты:
-`GET /api/services`, `GET /api/services/:slug`, `POST /api/requests`,
-`GET /api/requests/:token`, `POST /api/master/login`, `GET /api/master/requests`,
-`PATCH /api/master/requests/:id/status`.
+история заявок клиента, панель мастера, календарь занятости, предложение
+слотов и подтверждение записи клиентом. Токены заявок клиента хранятся
+в `localStorage`, поэтому история привязана к браузеру. Данные хранятся
+в PostgreSQL.
 
-Вход мастера — по паролю из `MASTER_PASSWORD` в `server/.env`. Календарь
-занятости и предложение слотов — следующие этапы.
+Реализованные эндпоинты:
+
+- `GET /api/services`, `GET /api/services/:slug`
+- `POST /api/requests`, `GET /api/requests/:token`
+- `POST /api/requests/:token/confirm-slot`
+- `POST /api/master/login`, `GET /api/master/requests`
+- `PATCH /api/master/requests/:id/status`
+- `GET /api/master/requests/:id`
+- `GET /api/master/requests/:id/free-slots?date=`
+- `POST /api/master/requests/:id/slots`
+- `GET /api/master/schedule?month=`, `GET|PUT /api/master/schedule/:date`
+- `POST /api/master/busy-blocks`, `DELETE /api/master/busy-blocks/:id`
+
+Свободные слоты считаются из рабочего дня, перерыва, ручных занятых блоков
+и уже подтверждённых записей. Клиент подтверждает один из предложенных
+вариантов; пересечение с существующей записью блокируется.
+
+Вход мастера — по паролю из `MASTER_PASSWORD` в `server/.env`. Следующие
+этапы — PWA, оффлайн-очередь заявок и push-уведомления.

@@ -4,6 +4,7 @@ import { BookingPage } from '@/pages/BookingPage'
 import { CatalogPage } from '@/pages/CatalogPage'
 import { MasterDashboardPage } from '@/pages/MasterDashboardPage'
 import { MasterLoginPage } from '@/pages/MasterLoginPage'
+import { MasterRequestPage } from '@/pages/MasterRequestPage'
 import { MasterSchedulePage } from '@/pages/MasterSchedulePage'
 import { MyRequestsPage } from '@/pages/MyRequestsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
       { path: 'requests', element: <MyRequestsPage /> },
       { path: 'master/login', element: <MasterLoginPage /> },
       { path: 'master', element: <MasterDashboardPage /> },
+      { path: 'master/requests/:id', element: <MasterRequestPage /> },
       { path: 'master/schedule', element: <MasterSchedulePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

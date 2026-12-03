@@ -51,3 +51,11 @@ export async function updateMasterRequestStatus(
   )
   return data
 }
+
+export async function confirmRequestSlot(token: string, slotId: string) {
+  const { data } = await api.post<RequestSummary>(
+    `/requests/${encodeURIComponent(token)}/confirm-slot`,
+    { slotId },
+  )
+  return data
+}

@@ -22,6 +22,43 @@ function todayIso() {
   return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10)
 }
 
+function findPublicRequest(token: string) {
+  return prisma.request.findUnique({
+    where: { publicToken: token },
+    select: {
+      publicToken: true,
+      clientName: true,
+      desiredDate: true,
+      comment: true,
+      status: true,
+      createdAt: true,
+      service: {
+        select: {
+          slug: true,
+          title: true,
+          price: true,
+          durationMin: true,
+          photoUrl: true,
+        },
+      },
+      slots: {
+        orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+        select: {
+          id: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          status: true,
+        },
+      },
+    },
+  })
+}
+
+const confirmSlotSchema = z.object({
+  slotId: z.string().min(1),
+})
+
 export async function requestsRoutes(app: FastifyInstance) {
   app.post('/api/requests', async (request, reply) => {
     const parsed = createRequestSchema.safeParse(request.body)
@@ -66,22 +103,37 @@ export async function requestsRoutes(app: FastifyInstance) {
   app.get<{ Params: { token: string } }>(
     '/api/requests/:token',
     async (request, reply) => {
+      const item = await findPublicRequest(request.params.token)
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      return item
+    },
+  )
+
+  app.post<{ Params: { token: string } }>(
+    '/api/requests/:token/confirm-slot',
+    async (request, reply) => {
+      const parsed = confirmSlotSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply.code(400).send({ message: 'Выберите слот' })
+      }
+
       const item = await prisma.request.findUnique({
         where: { publicToken: request.params.token },
         select: {
-          publicToken: true,
-          clientName: true,
-          desiredDate: true,
-          comment: true,
+          id: true,
           status: true,
-          createdAt: true,
-          service: {
+          slots: {
             select: {
-              slug: true,
-              title: true,
-              price: true,
-              durationMin: true,
-              photoUrl: true,
+              id: true,
+              date: true,
+              startTime: true,
+              endTime: true,
+              status: true,
             },
           },
         },
@@ -91,7 +143,55 @@ export async function requestsRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: 'Заявка не найдена' })
       }
 
-      return item
+      if (item.status !== 'SLOTS_PROPOSED') {
+        return reply.code(409).send({
+          message:
+            item.status === 'CONFIRMED'
+              ? 'Запись уже подтверждена'
+              : 'Слоты ещё не предложены',
+        })
+      }
+
+      const slot = item.slots.find(
+        (value) =>
+          value.id === parsed.data.slotId && value.status === 'PROPOSED',
+      )
+
+      if (!slot) {
+        return reply.code(404).send({ message: 'Слот не найден' })
+      }
+
+      const conflict = await prisma.requestSlot.findFirst({
+        where: {
+          date: slot.date,
+          status: 'CONFIRMED',
+          startTime: { lt: slot.endTime },
+          endTime: { gt: slot.startTime },
+        },
+        select: { id: true },
+      })
+
+      if (conflict) {
+        return reply.code(409).send({
+          message: 'Это время уже занято. Выберите другой слот.',
+        })
+      }
+
+      await prisma.$transaction([
+        prisma.requestSlot.update({
+          where: { id: slot.id },
+          data: { status: 'CONFIRMED' },
+        }),
+        prisma.requestSlot.deleteMany({
+          where: { requestId: item.id, status: 'PROPOSED' },
+        }),
+        prisma.request.update({
+          where: { id: item.id },
+          data: { status: 'CONFIRMED' },
+        }),
+      ])
+
+      return findPublicRequest(request.params.token)
     },
   )
 }

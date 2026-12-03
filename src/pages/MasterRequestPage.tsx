@@ -1,0 +1,503 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  clearMasterToken,
+  getErrorMessage,
+  isUnauthorized,
+} from '@/api/client'
+import {
+  fetchFreeSlots,
+  fetchMasterRequest,
+  proposeRequestSlots,
+} from '@/api/schedule'
+import { Button } from '@/components/ui/button'
+import {
+  formatDate,
+  formatDateTime,
+  formatSlotDate,
+  isoDateOnly,
+  todayIso,
+} from '@/lib/date'
+import { formatDuration, formatPrice, formatTimeRange } from '@/lib/format'
+import {
+  requestStatusBadgeClass,
+  requestStatusLabels,
+} from '@/lib/requestStatus'
+import { cn } from '@/lib/utils'
+import type { MasterRequestDetail } from '@/types/request'
+import type { DayAvailability } from '@/types/schedule'
+
+const inputClass =
+  'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
+
+interface SelectedSlot {
+  date: string
+  startTime: string
+  endTime: string
+}
+
+export function MasterRequestPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const [request, setRequest] = useState<MasterRequestDetail | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selectedDate, setSelectedDate] = useState(todayIso())
+  const [availability, setAvailability] = useState<DayAvailability | null>(
+    null,
+  )
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  )
+  const [availabilityVersion, setAvailabilityVersion] = useState(0)
+
+  const [selectedSlots, setSelectedSlots] = useState<SelectedSlot[]>([])
+  const [proposing, setProposing] = useState(false)
+  const [proposalError, setProposalError] = useState<string | null>(null)
+
+  const redirectToLogin = useCallback(() => {
+    clearMasterToken()
+    navigate('/master/login', { replace: true })
+  }, [navigate])
+
+  const loadRequest = useCallback(async () => {
+    if (!id) return
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      const data = await fetchMasterRequest(id)
+      setRequest(data)
+
+      const desired = isoDateOnly(data.desiredDate)
+      const today = todayIso()
+      setSelectedDate(desired >= today ? desired : today)
+      setSelectedSlots([])
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        return
+      }
+      setError(getErrorMessage(reason))
+    } finally {
+      setLoading(false)
+    }
+  }, [id, redirectToLogin])
+
+  useEffect(() => {
+    void loadRequest()
+  }, [loadRequest])
+
+  const requestId = request?.id
+
+  useEffect(() => {
+    if (!requestId || !selectedDate) return
+
+    let cancelled = false
+    setAvailabilityLoading(true)
+    setAvailabilityError(null)
+
+    fetchFreeSlots(requestId, selectedDate)
+      .then((data) => {
+        if (!cancelled) {
+          setAvailability(data)
+          setAvailabilityLoading(false)
+        }
+      })
+      .catch((reason) => {
+        if (cancelled) return
+
+        if (isUnauthorized(reason)) {
+          redirectToLogin()
+          return
+        }
+
+        setAvailabilityError(getErrorMessage(reason))
+        setAvailabilityLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [requestId, selectedDate, availabilityVersion, redirectToLogin])
+
+  function isSelected(date: string, startTime: string) {
+    return selectedSlots.some(
+      (slot) => slot.date === date && slot.startTime === startTime,
+    )
+  }
+
+  function toggleSlot(slot: { startTime: string; endTime: string }) {
+    setProposalError(null)
+
+    setSelectedSlots((slots) => {
+      const exists = slots.some(
+        (item) =>
+          item.date === selectedDate && item.startTime === slot.startTime,
+      )
+
+      if (exists) {
+        return slots.filter(
+          (item) =>
+            !(
+              item.date === selectedDate &&
+              item.startTime === slot.startTime
+            ),
+        )
+      }
+
+      if (slots.length >= 3) return slots
+
+      return [
+        ...slots,
+        { date: selectedDate, startTime: slot.startTime, endTime: slot.endTime },
+      ]
+    })
+  }
+
+  function removeSlot(date: string, startTime: string) {
+    setSelectedSlots((slots) =>
+      slots.filter(
+        (slot) => !(slot.date === date && slot.startTime === startTime),
+      ),
+    )
+  }
+
+  async function handlePropose() {
+    if (!request || selectedSlots.length < 2) return
+
+    setProposing(true)
+    setProposalError(null)
+
+    try {
+      const updated = await proposeRequestSlots(
+        request.id,
+        selectedSlots.map((slot) => ({
+          date: slot.date,
+          startTime: slot.startTime,
+        })),
+      )
+      setRequest(updated)
+      setSelectedSlots([])
+      setAvailabilityVersion((version) => version + 1)
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        return
+      }
+      setProposalError(getErrorMessage(reason))
+      setAvailabilityVersion((version) => version + 1)
+    } finally {
+      setProposing(false)
+    }
+  }
+
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Загружаем заявку…</p>
+  }
+
+  if (error || !request) {
+    return (
+      <section className="space-y-4">
+        <h1 className="text-4xl font-semibold tracking-tight">
+          Заявка не найдена
+        </h1>
+        <p className="text-muted-foreground">
+          {error ?? 'Проверьте ссылку или вернитесь к списку.'}
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/master">К заявкам</Link>
+        </Button>
+      </section>
+    )
+  }
+
+  const proposedSlots = request.slots.filter(
+    (slot) => slot.status === 'PROPOSED',
+  )
+  const confirmedSlot = request.slots.find(
+    (slot) => slot.status === 'CONFIRMED',
+  )
+  const canPropose =
+    request.status !== 'CONFIRMED' && request.status !== 'CANCELLED'
+
+  return (
+    <section className="space-y-6">
+      <header className="space-y-2">
+        <Link
+          to="/master"
+          className="inline-block text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          ← К заявкам
+        </Link>
+        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+          Обработка заявки
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            {request.clientName}
+          </h1>
+          <span
+            className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${requestStatusBadgeClass[request.status]}`}
+          >
+            {requestStatusLabels[request.status]}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Создана {formatDateTime(request.createdAt)}
+        </p>
+      </header>
+
+      <div className="grid gap-3 rounded-2xl border bg-card p-5 text-sm sm:grid-cols-2">
+        <div>
+          <p className="text-muted-foreground">Услуга</p>
+          <p className="font-medium">{request.service.title}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Стоимость и длительность</p>
+          <p className="font-medium">
+            {formatPrice(request.service.price)} ·{' '}
+            {formatDuration(request.service.durationMin)}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Желаемая дата</p>
+          <p>{formatDate(request.desiredDate)}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Контакт</p>
+          <p>{request.contact}</p>
+        </div>
+        {request.comment && (
+          <div className="sm:col-span-2">
+            <p className="text-muted-foreground">Комментарий</p>
+            <p className="rounded-lg bg-secondary/50 p-3">
+              {request.comment}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {confirmedSlot && (
+        <div className="space-y-1 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+            Запись подтверждена
+          </p>
+          <p className="text-lg font-medium">
+            {formatDate(confirmedSlot.date)} ·{' '}
+            {formatTimeRange(confirmedSlot.startTime, confirmedSlot.endTime)}
+          </p>
+        </div>
+      )}
+
+      {proposedSlots.length > 0 && (
+        <div className="space-y-3 rounded-2xl border bg-card p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Предложенные слоты</h2>
+            <span className="text-xs text-muted-foreground">
+              Ожидают подтверждения клиента
+            </span>
+          </div>
+          <ul className="space-y-2">
+            {proposedSlots.map((slot) => (
+              <li
+                key={slot.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm"
+              >
+                <span>{formatSlotDate(slot.date)}</span>
+                <span className="font-medium">
+                  {formatTimeRange(slot.startTime, slot.endTime)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {canPropose && (
+        <div className="space-y-4 rounded-2xl border bg-card p-5">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">
+              {proposedSlots.length > 0
+                ? 'Предложить другие слоты'
+                : 'Предложить слоты'}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Выберите 2–3 свободных варианта — можно на разных днях.
+              {proposedSlots.length > 0
+                ? ' Новое предложение заменит текущее.'
+                : ''}
+            </p>
+          </div>
+
+          <label className="block max-w-xs space-y-1.5 text-sm font-medium">
+            <span>День</span>
+            <input
+              type="date"
+              value={selectedDate}
+              min={todayIso()}
+              onChange={(event) => {
+                setSelectedDate(event.target.value)
+                setProposalError(null)
+              }}
+              className={inputClass}
+            />
+          </label>
+
+          {availabilityLoading && (
+            <p className="text-sm text-muted-foreground">
+              Подбираем свободное время…
+            </p>
+          )}
+
+          {availabilityError && (
+            <div className="space-y-2">
+              <p className="text-sm text-destructive">{availabilityError}</p>
+              <Button
+                variant="outline"
+                onClick={() => setAvailabilityVersion((version) => version + 1)}
+              >
+                Повторить
+              </Button>
+            </div>
+          )}
+
+          {availability && !availabilityLoading && (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">
+                {availability.schedule.isClosed ? (
+                  <span className="text-muted-foreground">
+                    День отмечен как выходной.
+                  </span>
+                ) : (
+                  <>
+                    <span>
+                      Рабочий день:{' '}
+                      {formatTimeRange(
+                        availability.schedule.startTime,
+                        availability.schedule.endTime,
+                      )}
+                    </span>
+                    {availability.schedule.breakStart &&
+                      availability.schedule.breakEnd && (
+                        <span className="text-muted-foreground">
+                          {' '}
+                          · перерыв{' '}
+                          {formatTimeRange(
+                            availability.schedule.breakStart,
+                            availability.schedule.breakEnd,
+                          )}
+                        </span>
+                      )}
+                  </>
+                )}
+              </div>
+
+              {availability.busy.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Занято вручную:{' '}
+                  {availability.busy
+                    .map((block) =>
+                      `${formatTimeRange(block.startTime, block.endTime)}${block.reason ? ` (${block.reason})` : ''}`,
+                    )
+                    .join(', ')}
+                </p>
+              )}
+
+              {availability.confirmed.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Подтверждённые записи:{' '}
+                  {availability.confirmed
+                    .map(
+                      (slot) =>
+                        `${formatTimeRange(slot.startTime, slot.endTime)} (${slot.clientName})`,
+                    )
+                    .join(', ')}
+                </p>
+              )}
+
+              {availability.slots.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  На этот день нет свободного времени нужной длительности.
+                  Выберите другой день.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {availability.slots.map((slot) => {
+                    const selected = isSelected(
+                      selectedDate,
+                      slot.startTime,
+                    )
+
+                    return (
+                      <button
+                        key={slot.startTime}
+                        type="button"
+                        onClick={() => toggleSlot(slot)}
+                        disabled={!selected && selectedSlots.length >= 3}
+                        className={cn(
+                          'h-9 rounded-lg border px-2 text-sm transition-colors disabled:opacity-40',
+                          selected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'bg-background hover:bg-accent/60',
+                        )}
+                      >
+                        {formatTimeRange(slot.startTime, slot.endTime)}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {selectedSlots.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Выбрано {selectedSlots.length} из 3
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {selectedSlots.map((slot) => (
+                  <button
+                    key={`${slot.date}T${slot.startTime}`}
+                    type="button"
+                    onClick={() => removeSlot(slot.date, slot.startTime)}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary transition-colors hover:bg-primary/20"
+                  >
+                    {formatSlotDate(slot.date)},{' '}
+                    {formatTimeRange(slot.startTime, slot.endTime)} ×
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {proposalError && (
+            <p className="text-sm text-destructive">{proposalError}</p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              onClick={() => void handlePropose()}
+              disabled={selectedSlots.length < 2 || proposing}
+            >
+              {proposing ? 'Отправляем…' : 'Предложить слоты'}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Клиент увидит варианты в «Моих заявках» и подтвердит один из них.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {request.status === 'CANCELLED' && (
+        <p className="rounded-2xl border border-dashed bg-card p-5 text-sm text-muted-foreground">
+          Заявка отменена — предложение слотов недоступно.
+        </p>
+      )}
+    </section>
+  )
+}

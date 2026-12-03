@@ -13,6 +13,16 @@ export interface ServiceBrief {
   photoUrl?: string | null
 }
 
+export type RequestSlotStatus = 'PROPOSED' | 'CONFIRMED'
+
+export interface RequestSlot {
+  id: string
+  date: string
+  startTime: string
+  endTime: string
+  status: RequestSlotStatus
+}
+
 export interface RequestSummary {
   publicToken: string
   clientName: string
@@ -21,6 +31,7 @@ export interface RequestSummary {
   status: RequestStatus
   createdAt: string
   service: ServiceBrief
+  slots: RequestSlot[]
 }
 
 export interface MasterRequest {
@@ -38,4 +49,8 @@ export interface MasterRequestUpdate {
   id: string
   status: RequestStatus
   updatedAt: string
+}
+
+export interface MasterRequestDetail extends MasterRequest {
+  slots: RequestSlot[]
 }
