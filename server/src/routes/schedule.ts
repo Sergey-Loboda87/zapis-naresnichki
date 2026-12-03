@@ -54,8 +54,8 @@ const proposeSchema = z.object({
         startTime: timeSchema,
       }),
     )
-    .min(2, 'Выберите 2–3 слота')
-    .max(3, 'Можно предложить не больше 3 слотов'),
+    .min(2, 'Выберите 2–4 слота')
+    .max(4, 'Можно предложить не больше 4 слотов'),
 })
 
 function todayIso() {
