@@ -1,0 +1,60 @@
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Moon, Sun } from 'lucide-react'
+import { useThemeStore } from '@/app/store/theme'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    isActive
+      ? 'bg-accent text-accent-foreground'
+      : 'text-muted-foreground hover:text-foreground',
+  )
+
+export function AppLayout() {
+  const theme = useThemeStore((state) => state.theme)
+  const toggleTheme = useThemeStore((state) => state.toggle)
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="font-display text-2xl font-semibold tracking-wide"
+          >
+            FOX_LASHES
+          </Link>
+          <nav className="flex items-center gap-1">
+            <NavLink to="/" end className={navLinkClass}>
+              Услуги
+            </NavLink>
+            <NavLink to="/requests" className={navLinkClass}>
+              Заявки
+            </NavLink>
+            <NavLink to="/master" className={navLinkClass}>
+              Мастер
+            </NavLink>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label="Сменить тему"
+            >
+              {theme === 'dark' ? <Sun /> : <Moon />}
+            </Button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <Outlet />
+      </main>
+
+      <footer className="border-t py-6 text-center text-sm text-muted-foreground">
+        FOX_LASHES · Владивосток
+      </footer>
+    </div>
+  )
+}
