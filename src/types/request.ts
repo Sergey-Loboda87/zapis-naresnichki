@@ -33,3 +33,9 @@ export interface MasterRequest {
   createdAt: string
   service: ServiceBrief
 }
+
+export interface MasterRequestUpdate {
+  id: string
+  status: RequestStatus
+  updatedAt: string
+}

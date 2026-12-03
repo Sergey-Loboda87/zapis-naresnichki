@@ -7,6 +7,16 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+const updateStatusSchema = z.object({
+  status: z.enum([
+    'NEW',
+    'IN_PROGRESS',
+    'SLOTS_PROPOSED',
+    'CONFIRMED',
+    'CANCELLED',
+  ]),
+})
+
 export async function masterRoutes(app: FastifyInstance) {
   app.post('/api/master/login', async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body)
@@ -55,6 +65,33 @@ export async function masterRoutes(app: FastifyInstance) {
             },
           },
         },
+      })
+    },
+  )
+
+  app.patch<{ Params: { id: string } }>(
+    '/api/master/requests/:id/status',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const parsed = updateStatusSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply.code(400).send({ message: 'Некорректный статус' })
+      }
+
+      const exists = await prisma.request.findUnique({
+        where: { id: request.params.id },
+        select: { id: true },
+      })
+
+      if (!exists) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      return prisma.request.update({
+        where: { id: request.params.id },
+        data: { status: parsed.data.status },
+        select: { id: true, status: true, updatedAt: true },
       })
     },
   )

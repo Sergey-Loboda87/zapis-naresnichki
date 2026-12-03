@@ -84,9 +84,14 @@ export function RequestSentPage() {
         </div>
       )}
 
-      <Button asChild variant="outline">
-        <Link to="/">Вернуться в каталог</Link>
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild variant="outline">
+          <Link to="/requests">Мои заявки</Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to="/">Вернуться в каталог</Link>
+        </Button>
+      </div>
     </section>
   )
 }
