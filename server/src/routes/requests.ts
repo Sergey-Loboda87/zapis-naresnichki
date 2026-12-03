@@ -60,6 +60,18 @@ const confirmSlotSchema = z.object({
   slotId: z.string().min(1),
 })
 
+function isSlotConflictError(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+
+  const code = (error as { code?: string }).code
+  const message = error instanceof Error ? error.message : ''
+
+  return (
+    code === 'P2004' ||
+    message.includes('request_slots_confirmed_no_overlap')
+  )
+}
+
 export async function requestsRoutes(app: FastifyInstance) {
   app.post('/api/requests', async (request, reply) => {
     const parsed = createRequestSchema.safeParse(request.body)
@@ -196,19 +208,29 @@ export async function requestsRoutes(app: FastifyInstance) {
         })
       }
 
-      await prisma.$transaction([
-        prisma.requestSlot.update({
-          where: { id: slot.id },
-          data: { status: 'CONFIRMED' },
-        }),
-        prisma.requestSlot.deleteMany({
-          where: { requestId: item.id, status: 'PROPOSED' },
-        }),
-        prisma.request.update({
-          where: { id: item.id },
-          data: { status: 'CONFIRMED' },
-        }),
-      ])
+      try {
+        await prisma.$transaction([
+          prisma.requestSlot.update({
+            where: { id: slot.id },
+            data: { status: 'CONFIRMED' },
+          }),
+          prisma.requestSlot.deleteMany({
+            where: { requestId: item.id, status: 'PROPOSED' },
+          }),
+          prisma.request.update({
+            where: { id: item.id },
+            data: { status: 'CONFIRMED' },
+          }),
+        ])
+      } catch (error) {
+        if (isSlotConflictError(error)) {
+          return reply.code(409).send({
+            message: 'Это время уже занято. Выберите другой слот.',
+          })
+        }
+
+        throw error
+      }
 
       const slotDate = slot.date.toISOString().slice(0, 10)
 
