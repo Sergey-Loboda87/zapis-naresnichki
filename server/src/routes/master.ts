@@ -88,10 +88,18 @@ export async function masterRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: 'Заявка не найдена' })
       }
 
-      return prisma.request.update({
-        where: { id: request.params.id },
-        data: { status: parsed.data.status },
-        select: { id: true, status: true, updatedAt: true },
+      return prisma.$transaction(async (tx) => {
+        if (parsed.data.status !== 'SLOTS_PROPOSED') {
+          await tx.requestSlot.deleteMany({
+            where: { requestId: request.params.id, status: 'PROPOSED' },
+          })
+        }
+
+        return tx.request.update({
+          where: { id: request.params.id },
+          data: { status: parsed.data.status },
+          select: { id: true, status: true, updatedAt: true },
+        })
       })
     },
   )
