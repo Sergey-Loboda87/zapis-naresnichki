@@ -4,6 +4,7 @@ import cors from '@fastify/cors'
 import jwt from '@fastify/jwt'
 import { masterRoutes } from './routes/master.js'
 import { requestsRoutes } from './routes/requests.js'
+import { scheduleRoutes } from './routes/schedule.js'
 import { servicesRoutes } from './routes/services.js'
 
 export async function buildApp() {
@@ -29,6 +30,7 @@ export async function buildApp() {
   await app.register(servicesRoutes)
   await app.register(requestsRoutes)
   await app.register(masterRoutes)
+  await app.register(scheduleRoutes)
 
   return app
 }

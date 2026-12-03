@@ -49,7 +49,55 @@ model Request {
   status      RequestStatus @default(NEW)
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
+  slots       RequestSlot[]
 
   @@index([status, createdAt])
   @@map("requests")
+}
+
+model ScheduleDay {
+  id         String   @id @default(cuid())
+  date       DateTime @unique @db.Date
+  startTime  String   @default("09:00") @map("start_time")
+  endTime    String   @default("22:00") @map("end_time")
+  breakStart String?  @map("break_start")
+  breakEnd   String?  @map("break_end")
+  isClosed   Boolean  @default(false) @map("is_closed")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("schedule_days")
+}
+
+model BusyBlock {
+  id        String   @id @default(cuid())
+  date      DateTime @db.Date
+  startTime String   @map("start_time")
+  endTime   String   @map("end_time")
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([date])
+  @@map("busy_blocks")
+}
+
+enum RequestSlotStatus {
+  PROPOSED
+  CONFIRMED
+}
+
+model RequestSlot {
+  id        String            @id @default(cuid())
+  request   Request           @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  requestId String            @map("request_id")
+  date      DateTime          @db.Date
+  startTime String            @map("start_time")
+  endTime   String            @map("end_time")
+  status    RequestSlotStatus @default(PROPOSED)
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  @@index([requestId])
+  @@index([date, status])
+  @@map("request_slots")
 }
