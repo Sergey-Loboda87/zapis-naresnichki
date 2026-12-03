@@ -21,6 +21,23 @@ npm run dev:server   # API: http://localhost:3001/api/health
 
 В dev-режиме Vite проксирует `/api` на `http://localhost:3001`.
 
+## База данных
+
+Локально используется PostgreSQL, который поднимает Prisma:
+
+```bash
+cd server
+npx prisma dev -d        # запустить локальный PostgreSQL в фоне
+npx prisma dev ls        # взять строку подключения
+npx prisma migrate dev   # применить миграции
+npm run db:seed          # заполнить услуги
+```
+
+Строка подключения из `prisma dev ls` указывается в `server/.env`, имя базы —
+`zapis_naresnichki`. После перезагрузки компьютера сервер поднимается командой
+`npx prisma dev start default`. В продакшене `DATABASE_URL` заменяется строкой
+подключения к обычному PostgreSQL.
+
 ## Структура
 
 ```
@@ -43,4 +60,5 @@ docs/         архитектура, API, CJM (следующий этап)
 ## Текущий статус
 
 Каркас: маршруты всех экранов, светлая и тёмная темы, дизайн-токены FOX_LASHES.
-Экраны — заглушки; на бэкенде реализован только `GET /api/health`.
+Каталог и карточка услуги работают на данных из PostgreSQL; на бэкенде —
+`GET /api/services` и `GET /api/services/:slug`. Остальные экраны — заглушки.
