@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "dev:server": "npm --prefix server run dev",
-    "build:server": "npm --prefix server run build"
+    "build:server": "npm --prefix server run build",
+    "db:seed": "npm --prefix server run db:seed"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",

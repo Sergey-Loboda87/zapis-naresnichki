@@ -1,13 +1,18 @@
-export interface Service {
-  slug: string
-  title: string
-  description: string
-  price: number
-  durationMin: number
-  photoUrl: string
+import 'dotenv/config'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '../src/generated/prisma/client.js'
+
+const connectionString = process.env.DATABASE_URL
+
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not set')
 }
 
-export const services: Service[] = [
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+})
+
+const services = [
   {
     slug: 'classic',
     title: 'Классика',
@@ -73,6 +78,21 @@ export const services: Service[] = [
   },
 ]
 
-export function getServiceBySlug(slug: string | undefined) {
-  return services.find((service) => service.slug === slug)
+async function main() {
+  for (const [sortOrder, service] of services.entries()) {
+    await prisma.service.upsert({
+      where: { slug: service.slug },
+      create: { ...service, sortOrder },
+      update: { ...service, sortOrder, active: true },
+    })
+  }
+
+  console.log(`Seeded ${services.length} services`)
 }
+
+main()
+  .catch((error) => {
+    console.error(error)
+    process.exitCode = 1
+  })
+  .finally(() => prisma.$disconnect())

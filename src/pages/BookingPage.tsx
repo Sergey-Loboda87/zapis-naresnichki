@@ -1,10 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
-import { getServiceBySlug } from '@/features/catalog/services'
+import { useService } from '@/features/catalog/useServices'
 import { formatDuration, formatPrice } from '@/lib/format'
 
 export function BookingPage() {
   const { slug } = useParams<{ slug: string }>()
-  const service = getServiceBySlug(slug)
+  const { service, loading, error } = useService(slug)
 
   return (
     <section className="space-y-5">
@@ -19,6 +19,10 @@ export function BookingPage() {
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           {service ? `Запись: ${service.title}` : 'Запись'}
         </h1>
+        {loading && (
+          <p className="text-sm text-muted-foreground">Загружаем услугу…</p>
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
         {service && (
           <p className="text-muted-foreground">
             {formatPrice(service.price)} · {formatDuration(service.durationMin)}

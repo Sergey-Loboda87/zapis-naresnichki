@@ -1,11 +1,15 @@
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { getServiceBySlug } from '@/features/catalog/services'
+import { useService } from '@/features/catalog/useServices'
 import { formatDuration, formatPrice } from '@/lib/format'
 
 export function ServicePage() {
   const { slug } = useParams<{ slug: string }>()
-  const service = getServiceBySlug(slug)
+  const { service, loading, error } = useService(slug)
+
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Загружаем услугу…</p>
+  }
 
   if (!service) {
     return (
@@ -14,7 +18,7 @@ export function ServicePage() {
           Услуга не найдена
         </h1>
         <p className="text-muted-foreground">
-          Возможно, ссылка устарела — вернитесь в каталог.
+          {error ?? 'Возможно, ссылка устарела — вернитесь в каталог.'}
         </p>
         <Button asChild variant="outline">
           <Link to="/">В каталог</Link>
@@ -25,11 +29,15 @@ export function ServicePage() {
 
   return (
     <article className="grid gap-8 lg:grid-cols-2 lg:items-start">
-      <img
-        src={service.photoUrl}
-        alt={`Работа мастера: ${service.title}`}
-        className="aspect-square w-full rounded-2xl border object-cover"
-      />
+      {service.photoUrl ? (
+        <img
+          src={service.photoUrl}
+          alt={`Работа мастера: ${service.title}`}
+          className="aspect-square w-full rounded-2xl border object-cover"
+        />
+      ) : (
+        <div className="aspect-square w-full rounded-2xl border bg-secondary" />
+      )}
 
       <div className="space-y-5">
         <Link
