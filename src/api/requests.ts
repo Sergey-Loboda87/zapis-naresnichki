@@ -1,5 +1,6 @@
 import type {
   MasterRequest,
+  MasterRequestUpdate,
   RequestStatus,
   RequestSummary,
 } from '@/types/request'
@@ -37,5 +38,24 @@ export async function loginMaster(password: string) {
 
 export async function fetchMasterRequests() {
   const { data } = await api.get<MasterRequest[]>('/master/requests')
+  return data
+}
+
+export async function updateMasterRequestStatus(
+  id: string,
+  status: RequestStatus,
+) {
+  const { data } = await api.patch<MasterRequestUpdate>(
+    `/master/requests/${encodeURIComponent(id)}/status`,
+    { status },
+  )
+  return data
+}
+
+export async function confirmRequestSlot(token: string, slotId: string) {
+  const { data } = await api.post<RequestSummary>(
+    `/requests/${encodeURIComponent(token)}/confirm-slot`,
+    { slotId },
+  )
   return data
 }

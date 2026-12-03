@@ -5,21 +5,30 @@ import {
   getErrorMessage,
   isUnauthorized,
 } from '@/api/client'
-import { fetchMasterRequests } from '@/api/requests'
+import {
+  fetchMasterRequests,
+  updateMasterRequestStatus,
+} from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { formatDate, formatDateTime } from '@/lib/date'
 import { formatPrice } from '@/lib/format'
 import {
   requestStatusBadgeClass,
   requestStatusLabels,
+  requestStatusList,
 } from '@/lib/requestStatus'
-import type { MasterRequest } from '@/types/request'
+import type { MasterRequest, RequestStatus } from '@/types/request'
 
 export function MasterDashboardPage() {
   const navigate = useNavigate()
   const [requests, setRequests] = useState<MasterRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [statusError, setStatusError] = useState<{
+    id: string
+    message: string
+  } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -46,6 +55,29 @@ export function MasterDashboardPage() {
   function logout() {
     clearMasterToken()
     navigate('/master/login', { replace: true })
+  }
+
+  async function changeStatus(id: string, status: RequestStatus) {
+    setUpdatingId(id)
+    setStatusError(null)
+
+    try {
+      const updated = await updateMasterRequestStatus(id, status)
+      setRequests((items) =>
+        items.map((item) =>
+          item.id === id ? { ...item, status: updated.status } : item,
+        ),
+      )
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        clearMasterToken()
+        navigate('/master/login', { replace: true })
+        return
+      }
+      setStatusError({ id, message: getErrorMessage(reason) })
+    } finally {
+      setUpdatingId(null)
+    }
   }
 
   return (
@@ -138,9 +170,54 @@ export function MasterDashboardPage() {
               </p>
             )}
 
-            <p className="text-xs text-muted-foreground">
-              Создана {formatDateTime(request.createdAt)}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              <label
+                htmlFor={`status-${request.id}`}
+                className="text-sm text-muted-foreground"
+              >
+                Статус
+              </label>
+              <select
+                id={`status-${request.id}`}
+                value={request.status}
+                disabled={updatingId === request.id}
+                onChange={(event) =>
+                  void changeStatus(
+                    request.id,
+                    event.target.value as RequestStatus,
+                  )
+                }
+                className="h-9 rounded-lg border bg-background px-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
+              >
+                {requestStatusList.map((status) => (
+                  <option key={status} value={status}>
+                    {requestStatusLabels[status]}
+                  </option>
+                ))}
+              </select>
+              {updatingId === request.id && (
+                <span className="text-xs text-muted-foreground">
+                  Сохраняем…
+                </span>
+              )}
+              {statusError?.id === request.id && (
+                <span className="text-xs text-destructive">
+                  {statusError.message}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Создана {formatDateTime(request.createdAt)}
+              </p>
+              <Link
+                to={`/master/requests/${request.id}`}
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Обработать →
+              </Link>
+            </div>
           </article>
         ))}
       </div>

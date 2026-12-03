@@ -38,3 +38,7 @@ export function getErrorMessage(error: unknown): string {
 export function isUnauthorized(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 401
 }
+
+export function isNotFound(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 404
+}

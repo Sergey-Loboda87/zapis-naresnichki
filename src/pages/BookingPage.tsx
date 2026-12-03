@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useService } from '@/features/catalog/useServices'
 import { todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
+import { addRequestToken } from '@/lib/requestTokens'
 
 const bookingSchema = z.object({
   clientName: z
@@ -68,6 +69,7 @@ export function BookingPage() {
         comment: values.comment?.trim() || undefined,
       })
 
+      addRequestToken(result.token)
       navigate(`/sent/${result.token}`)
     } catch (reason) {
       setError('root', { message: getErrorMessage(reason) })
