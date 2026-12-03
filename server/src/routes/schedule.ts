@@ -7,6 +7,7 @@ import {
   DEFAULT_DAY_SCHEDULE,
   timeToMinutes,
 } from '../lib/availability.js'
+import { notifyClient } from '../lib/push.js'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -514,7 +515,8 @@ export async function scheduleRoutes(app: FastifyInstance) {
         select: {
           id: true,
           status: true,
-          service: { select: { durationMin: true } },
+          publicToken: true,
+          service: { select: { title: true, durationMin: true } },
         },
       })
 
@@ -593,6 +595,13 @@ export async function scheduleRoutes(app: FastifyInstance) {
           data: { status: 'SLOTS_PROPOSED' },
         }),
       ])
+
+      notifyClient(item.id, {
+        title: 'Мастер предложил время',
+        body: `Выберите удобный слот: ${item.service.title}`,
+        url: `/sent/${item.publicToken}`,
+        tag: `slots-${item.id}`,
+      })
 
       return findMasterRequest(item.id)
     },

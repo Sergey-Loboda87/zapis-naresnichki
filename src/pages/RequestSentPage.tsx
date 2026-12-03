@@ -6,6 +6,7 @@ import {
   fetchRequestByToken,
 } from '@/api/requests'
 import { Button } from '@/components/ui/button'
+import { RequestPushCard } from '@/features/push/RequestPushCard'
 import { formatDate } from '@/lib/date'
 import { formatTimeRange } from '@/lib/format'
 import {
@@ -165,6 +166,11 @@ export function RequestSentPage() {
           )}
         </div>
       )}
+
+      {token &&
+        request &&
+        request.status !== 'CONFIRMED' &&
+        request.status !== 'CANCELLED' && <RequestPushCard token={token} />}
 
       <div className="flex flex-wrap gap-3">
         <Button asChild variant="outline">
