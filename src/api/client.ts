@@ -42,3 +42,7 @@ export function isUnauthorized(error: unknown) {
 export function isNotFound(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 404
 }
+
+export function isNetworkError(error: unknown) {
+  return axios.isAxiosError(error) && !error.response
+}
