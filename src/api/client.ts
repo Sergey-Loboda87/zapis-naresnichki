@@ -32,6 +32,11 @@ export function getErrorMessage(error: unknown): string {
     const data = error.response?.data as { message?: string } | undefined
     return data?.message ?? error.message
   }
+
+  if (error instanceof Error) {
+    return error.message
+  }
+
   return 'Не удалось выполнить запрос'
 }
 
