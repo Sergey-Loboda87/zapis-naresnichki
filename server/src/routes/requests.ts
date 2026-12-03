@@ -1,0 +1,97 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { prisma } from '../db.js'
+
+const createRequestSchema = z.object({
+  serviceSlug: z.string().min(1),
+  clientName: z.string().trim().min(2, 'Укажите имя').max(100),
+  contact: z
+    .string()
+    .trim()
+    .min(5, 'Укажите телефон или мессенджер')
+    .max(100),
+  desiredDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Некорректная дата'),
+  comment: z.string().trim().max(500).optional(),
+})
+
+function todayIso() {
+  const now = new Date()
+  const offset = now.getTimezoneOffset()
+  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10)
+}
+
+export async function requestsRoutes(app: FastifyInstance) {
+  app.post('/api/requests', async (request, reply) => {
+    const parsed = createRequestSchema.safeParse(request.body)
+
+    if (!parsed.success) {
+      return reply.code(400).send({
+        message: parsed.error.issues[0]?.message ?? 'Проверьте данные',
+      })
+    }
+
+    const input = parsed.data
+
+    if (input.desiredDate < todayIso()) {
+      return reply.code(400).send({ message: 'Дата не может быть в прошлом' })
+    }
+
+    const service = await prisma.service.findUnique({
+      where: { slug: input.serviceSlug },
+    })
+
+    if (!service || !service.active) {
+      return reply.code(404).send({ message: 'Услуга не найдена' })
+    }
+
+    const created = await prisma.request.create({
+      data: {
+        serviceId: service.id,
+        clientName: input.clientName,
+        contact: input.contact,
+        desiredDate: new Date(`${input.desiredDate}T00:00:00.000Z`),
+        comment: input.comment || null,
+      },
+      select: { publicToken: true, status: true },
+    })
+
+    return reply.code(201).send({
+      token: created.publicToken,
+      status: created.status,
+    })
+  })
+
+  app.get<{ Params: { token: string } }>(
+    '/api/requests/:token',
+    async (request, reply) => {
+      const item = await prisma.request.findUnique({
+        where: { publicToken: request.params.token },
+        select: {
+          publicToken: true,
+          clientName: true,
+          desiredDate: true,
+          comment: true,
+          status: true,
+          createdAt: true,
+          service: {
+            select: {
+              slug: true,
+              title: true,
+              price: true,
+              durationMin: true,
+              photoUrl: true,
+            },
+          },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      return item
+    },
+  )
+}

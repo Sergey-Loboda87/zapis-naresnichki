@@ -1,0 +1,41 @@
+import type {
+  MasterRequest,
+  RequestStatus,
+  RequestSummary,
+} from '@/types/request'
+import { api } from './client'
+
+export interface CreateRequestInput {
+  serviceSlug: string
+  clientName: string
+  contact: string
+  desiredDate: string
+  comment?: string
+}
+
+export async function createRequest(input: CreateRequestInput) {
+  const { data } = await api.post<{ token: string; status: RequestStatus }>(
+    '/requests',
+    input,
+  )
+  return data
+}
+
+export async function fetchRequestByToken(token: string) {
+  const { data } = await api.get<RequestSummary>(
+    `/requests/${encodeURIComponent(token)}`,
+  )
+  return data
+}
+
+export async function loginMaster(password: string) {
+  const { data } = await api.post<{ token: string }>('/master/login', {
+    password,
+  })
+  return data
+}
+
+export async function fetchMasterRequests() {
+  const { data } = await api.get<MasterRequest[]>('/master/requests')
+  return data
+}

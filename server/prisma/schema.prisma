@@ -24,6 +24,32 @@ model Service {
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
+  requests    Request[]
 
   @@map("services")
+}
+
+enum RequestStatus {
+  NEW
+  IN_PROGRESS
+  SLOTS_PROPOSED
+  CONFIRMED
+  CANCELLED
+}
+
+model Request {
+  id          String        @id @default(cuid())
+  publicToken String        @unique @default(uuid()) @map("public_token")
+  service     Service       @relation(fields: [serviceId], references: [id])
+  serviceId   String        @map("service_id")
+  clientName  String        @map("client_name")
+  contact     String
+  desiredDate DateTime      @db.Date @map("desired_date")
+  comment     String?
+  status      RequestStatus @default(NEW)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("requests")
 }
