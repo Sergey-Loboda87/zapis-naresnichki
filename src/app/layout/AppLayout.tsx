@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    'whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors sm:px-3 sm:text-sm',
     isActive
       ? 'bg-accent text-accent-foreground'
       : 'text-muted-foreground hover:text-foreground',
@@ -19,14 +19,14 @@ export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
           <Link
             to="/"
-            className="font-display text-2xl font-semibold tracking-wide"
+            className="whitespace-nowrap font-display text-xl font-semibold tracking-wide sm:text-2xl"
           >
             FOX_LASHES
           </Link>
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-0.5 sm:gap-1">
             <NavLink to="/" end className={navLinkClass}>
               Услуги
             </NavLink>
@@ -39,6 +39,7 @@ export function AppLayout() {
             <Button
               variant="ghost"
               size="icon"
+              className="shrink-0"
               onClick={toggleTheme}
               aria-label="Сменить тему"
             >
