@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db.js'
+import { notifyMaster } from '../lib/push.js'
 
 const createRequestSchema = z.object({
   serviceSlug: z.string().min(1),
@@ -91,8 +92,24 @@ export async function requestsRoutes(app: FastifyInstance) {
         desiredDate: new Date(`${input.desiredDate}T00:00:00.000Z`),
         comment: input.comment || null,
       },
-      select: { publicToken: true, status: true },
+      select: { id: true, publicToken: true, status: true },
     })
+
+    notifyMaster(
+      {
+        title: 'Новая заявка',
+        body: `${input.clientName} · ${service.title}`,
+        url: `/master/requests/${created.id}`,
+        tag: `request-${created.id}`,
+      },
+      [
+        'Новая заявка',
+        input.clientName,
+        service.title,
+        `Желаемая дата: ${input.desiredDate}`,
+        `Контакт: ${input.contact}`,
+      ].join('\n'),
+    )
 
     return reply.code(201).send({
       token: created.publicToken,
@@ -127,6 +144,8 @@ export async function requestsRoutes(app: FastifyInstance) {
         select: {
           id: true,
           status: true,
+          clientName: true,
+          service: { select: { title: true } },
           slots: {
             select: {
               id: true,
@@ -190,6 +209,23 @@ export async function requestsRoutes(app: FastifyInstance) {
           data: { status: 'CONFIRMED' },
         }),
       ])
+
+      const slotDate = slot.date.toISOString().slice(0, 10)
+
+      notifyMaster(
+        {
+          title: 'Запись подтверждена',
+          body: `${item.clientName} · ${item.service.title}`,
+          url: `/master/requests/${item.id}`,
+          tag: `confirmed-${item.id}`,
+        },
+        [
+          'Клиент подтвердил запись',
+          item.clientName,
+          item.service.title,
+          `${slotDate} ${slot.startTime}–${slot.endTime}`,
+        ].join('\n'),
+      )
 
       return findPublicRequest(request.params.token)
     },
