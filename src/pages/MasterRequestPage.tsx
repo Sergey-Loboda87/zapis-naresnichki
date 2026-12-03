@@ -167,7 +167,7 @@ export function MasterRequestPage() {
   }
 
   async function handlePropose() {
-    if (!request || selectedSlots.length < 2) return
+    if (!request || selectedSlots.length < 1) return
 
     setProposing(true)
     setProposalError(null)
@@ -326,8 +326,8 @@ export function MasterRequestPage() {
                 : 'Предложить слоты'}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Выберите 2–4 свободных варианта — можно на разных днях.
-              Стандартные старты: 09:00, 11:30, 14:30, 18:00.
+              Выберите от 1 до 4 свободных вариантов — можно на разных
+              днях. Стандартные старты: 09:00, 11:30, 14:30, 18:00.
               {proposedSlots.length > 0
                 ? ' Новое предложение заменит текущее.'
                 : ''}
@@ -483,7 +483,7 @@ export function MasterRequestPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               onClick={() => void handlePropose()}
-              disabled={selectedSlots.length < 2 || proposing}
+              disabled={selectedSlots.length < 1 || proposing}
             >
               {proposing ? 'Отправляем…' : 'Предложить слоты'}
             </Button>

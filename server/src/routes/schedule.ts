@@ -54,7 +54,7 @@ const proposeSchema = z.object({
         startTime: timeSchema,
       }),
     )
-    .min(2, 'Выберите 2–4 слота')
+    .min(1, 'Выберите хотя бы один слот')
     .max(4, 'Можно предложить не больше 4 слотов'),
 })
 
