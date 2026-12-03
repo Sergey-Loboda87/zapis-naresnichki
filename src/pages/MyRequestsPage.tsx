@@ -1,10 +1,168 @@
-import { PagePlaceholder } from '@/components/PagePlaceholder'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { isNotFound } from '@/api/client'
+import { fetchRequestByToken } from '@/api/requests'
+import { Button } from '@/components/ui/button'
+import { formatDate, formatDateTime } from '@/lib/date'
+import { formatPrice } from '@/lib/format'
+import {
+  getRequestTokens,
+  removeRequestToken,
+} from '@/lib/requestTokens'
+import {
+  requestStatusBadgeClass,
+  requestStatusLabels,
+} from '@/lib/requestStatus'
+import type { RequestSummary } from '@/types/request'
 
 export function MyRequestsPage() {
+  const [requests, setRequests] = useState<RequestSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const tokens = getRequestTokens()
+
+    setLoading(true)
+    setError(null)
+
+    if (tokens.length === 0) {
+      setRequests([])
+      setLoading(false)
+      return
+    }
+
+    const results = await Promise.allSettled(tokens.map(fetchRequestByToken))
+    const loaded: RequestSummary[] = []
+    let failed = false
+
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        loaded.push(result.value)
+        return
+      }
+
+      if (isNotFound(result.reason)) {
+        removeRequestToken(tokens[index])
+        return
+      }
+
+      failed = true
+    })
+
+    loaded.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    setRequests(loaded)
+    setError(
+      failed
+        ? 'Не удалось загрузить часть заявок. Проверьте сеть и обновите страницу.'
+        : null,
+    )
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
   return (
-    <PagePlaceholder
-      title="Мои заявки"
-      description="История заявок со статусами: Новая, В обработке, Слоты предложены, Подтверждена, Отменена."
-    />
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+            Кабинет клиента
+          </p>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            Мои заявки
+          </h1>
+          <p className="text-muted-foreground">
+            История обращений и текущий статус обработки.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => void load()}
+          disabled={loading}
+        >
+          Обновить
+        </Button>
+      </header>
+
+      {loading && (
+        <p className="text-sm text-muted-foreground">Загружаем заявки…</p>
+      )}
+
+      {error && (
+        <div className="space-y-3 rounded-2xl border border-dashed bg-card p-6">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button variant="outline" onClick={() => void load()}>
+            Повторить
+          </Button>
+        </div>
+      )}
+
+      {!loading && !error && requests.length === 0 && (
+        <div className="space-y-4 rounded-2xl border border-dashed bg-card p-6">
+          <p className="text-sm text-muted-foreground">
+            Пока нет заявок. Выберите услугу в каталоге и отправьте первую
+            заявку.
+          </p>
+          <Button asChild variant="outline">
+            <Link to="/">Перейти в каталог</Link>
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {requests.map((request) => (
+          <article
+            key={request.publicToken}
+            className="space-y-3 rounded-2xl border bg-card p-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-medium">{request.service.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {formatPrice(request.service.price)}
+                </p>
+              </div>
+              <span
+                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${requestStatusBadgeClass[request.status]}`}
+              >
+                {requestStatusLabels[request.status]}
+              </span>
+            </div>
+
+            <dl className="grid gap-1 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">Желаемая дата</dt>
+                <dd>{formatDate(request.desiredDate)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Имя</dt>
+                <dd>{request.clientName}</dd>
+              </div>
+            </dl>
+
+            {request.comment && (
+              <p className="rounded-lg bg-secondary/50 p-3 text-sm">
+                {request.comment}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+              <p className="text-xs text-muted-foreground">
+                Создана {formatDateTime(request.createdAt)}
+              </p>
+              <Link
+                to={`/sent/${request.publicToken}`}
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Подробнее →
+              </Link>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   )
 }

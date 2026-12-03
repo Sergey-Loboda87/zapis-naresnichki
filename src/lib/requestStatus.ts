@@ -1,5 +1,13 @@
 import type { RequestStatus } from '@/types/request'
 
+export const requestStatusList: RequestStatus[] = [
+  'NEW',
+  'IN_PROGRESS',
+  'SLOTS_PROPOSED',
+  'CONFIRMED',
+  'CANCELLED',
+]
+
 export const requestStatusLabels: Record<RequestStatus, string> = {
   NEW: 'Новая',
   IN_PROGRESS: 'В обработке',
