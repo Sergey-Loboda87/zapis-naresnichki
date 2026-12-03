@@ -1,13 +1,35 @@
-import { useParams } from 'react-router-dom'
-import { PagePlaceholder } from '@/components/PagePlaceholder'
+import { Link, useParams } from 'react-router-dom'
+import { getServiceBySlug } from '@/features/catalog/services'
+import { formatDuration, formatPrice } from '@/lib/format'
 
 export function BookingPage() {
   const { slug } = useParams<{ slug: string }>()
+  const service = getServiceBySlug(slug)
 
   return (
-    <PagePlaceholder
-      title="Форма заявки"
-      description={`Запись на услугу «${slug ?? '—'}»: дата, комментарий, имя и контакт. Форма будет собрана на React Hook Form + Zod.`}
-    />
+    <section className="space-y-5">
+      <Link
+        to={service ? `/service/${service.slug}` : '/'}
+        className="inline-block text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        ← Назад к услуге
+      </Link>
+
+      <div className="space-y-2">
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+          {service ? `Запись: ${service.title}` : 'Запись'}
+        </h1>
+        {service && (
+          <p className="text-muted-foreground">
+            {formatPrice(service.price)} · {formatDuration(service.durationMin)}
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-dashed bg-card p-8 text-sm text-muted-foreground">
+        Форма записи появится на следующем этапе: дата, комментарий, имя и
+        контакт с валидацией через React Hook Form + Zod.
+      </div>
+    </section>
   )
 }
