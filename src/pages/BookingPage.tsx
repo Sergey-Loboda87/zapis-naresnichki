@@ -1,13 +1,15 @@
+import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
-import { getErrorMessage } from '@/api/client'
+import { getErrorMessage, isNetworkError } from '@/api/client'
 import { createRequest } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { useService } from '@/features/catalog/useServices'
-import { todayIso } from '@/lib/date'
+import { formatDate, todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
+import { enqueueRequest } from '@/lib/offlineQueue'
 import { addRequestToken } from '@/lib/requestTokens'
 
 const bookingSchema = z.object({
@@ -41,6 +43,10 @@ export function BookingPage() {
   const { slug } = useParams<{ slug: string }>()
   const { service, loading, error } = useService(slug)
   const navigate = useNavigate()
+  const [queued, setQueued] = useState<{
+    clientName: string
+    desiredDate: string
+  } | null>(null)
 
   const {
     register,
@@ -60,18 +66,44 @@ export function BookingPage() {
   async function onSubmit(values: BookingValues) {
     if (!service) return
 
+    const input = {
+      serviceSlug: service.slug,
+      clientName: values.clientName,
+      contact: values.contact,
+      desiredDate: values.desiredDate,
+      comment: values.comment?.trim() || undefined,
+    }
+
+    const queueForLater = () => {
+      try {
+        enqueueRequest(input)
+        setQueued({
+          clientName: values.clientName,
+          desiredDate: values.desiredDate,
+        })
+      } catch {
+        setError('root', {
+          message: 'Не удалось сохранить заявку. Попробуйте ещё раз.',
+        })
+      }
+    }
+
+    if (!navigator.onLine) {
+      queueForLater()
+      return
+    }
+
     try {
-      const result = await createRequest({
-        serviceSlug: service.slug,
-        clientName: values.clientName,
-        contact: values.contact,
-        desiredDate: values.desiredDate,
-        comment: values.comment?.trim() || undefined,
-      })
+      const result = await createRequest(input)
 
       addRequestToken(result.token)
       navigate(`/sent/${result.token}`)
     } catch (reason) {
+      if (isNetworkError(reason)) {
+        queueForLater()
+        return
+      }
+
       setError('root', { message: getErrorMessage(reason) })
     }
   }
@@ -90,6 +122,44 @@ export function BookingPage() {
         <Button asChild variant="outline">
           <Link to="/">В каталог</Link>
         </Button>
+      </section>
+    )
+  }
+
+  if (queued) {
+    return (
+      <section className="mx-auto max-w-2xl space-y-6">
+        <div className="space-y-2">
+          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+            Заявка
+          </p>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            Заявка сохранена
+          </h1>
+          <p className="text-muted-foreground">
+            Нет сети — отправим заявку автоматически, как только появится
+            интернет.
+          </p>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border bg-card p-6">
+          <p className="text-lg font-medium">{service.title}</p>
+          <p className="text-sm text-muted-foreground">
+            Желаемая дата: {formatDate(queued.desiredDate)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Имя: {queued.clientName}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link to="/requests">Мои заявки</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/">В каталог</Link>
+          </Button>
+        </div>
       </section>
     )
   }

@@ -3,8 +3,16 @@ import { Link } from 'react-router-dom'
 import { isNotFound } from '@/api/client'
 import { fetchRequestByToken } from '@/api/requests'
 import { Button } from '@/components/ui/button'
+import {
+  useOnlineStatus,
+  usePendingRequestsCount,
+} from '@/features/offline/useOffline'
 import { formatDate, formatDateTime, formatSlotDate } from '@/lib/date'
 import { formatPrice, formatTimeRange } from '@/lib/format'
+import {
+  flushPendingRequests,
+  PENDING_REQUESTS_EVENT,
+} from '@/lib/offlineQueue'
 import {
   getRequestTokens,
   removeRequestToken,
@@ -19,6 +27,8 @@ export function MyRequestsPage() {
   const [requests, setRequests] = useState<RequestSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const pendingCount = usePendingRequestsCount()
+  const online = useOnlineStatus()
 
   const load = useCallback(async () => {
     const tokens = getRequestTokens()
@@ -64,6 +74,18 @@ export function MyRequestsPage() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    const refresh = () => {
+      void load()
+    }
+
+    window.addEventListener(PENDING_REQUESTS_EVENT, refresh)
+
+    return () => {
+      window.removeEventListener(PENDING_REQUESTS_EVENT, refresh)
+    }
+  }, [load])
+
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -86,6 +108,22 @@ export function MyRequestsPage() {
           Обновить
         </Button>
       </header>
+
+      {pendingCount > 0 && (
+        <div className="space-y-3 rounded-2xl border border-dashed bg-accent/40 p-5">
+          <p className="text-sm">
+            Ожидают отправки: {pendingCount}. Заявки уйдут автоматически, когда
+            появится сеть.
+          </p>
+          <Button
+            variant="outline"
+            disabled={!online}
+            onClick={() => void flushPendingRequests()}
+          >
+            {online ? 'Отправить сейчас' : 'Нет сети'}
+          </Button>
+        </div>
+      )}
 
       {loading && (
         <p className="text-sm text-muted-foreground">Загружаем заявки…</p>
