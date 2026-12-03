@@ -18,7 +18,7 @@ export const router = createBrowserRouter([
       { index: true, element: <CatalogPage /> },
       { path: 'service/:slug', element: <ServicePage /> },
       { path: 'booking/:slug', element: <BookingPage /> },
-      { path: 'sent', element: <RequestSentPage /> },
+      { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
       { path: 'master/login', element: <MasterLoginPage /> },
       { path: 'master', element: <MasterDashboardPage /> },

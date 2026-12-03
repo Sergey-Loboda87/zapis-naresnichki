@@ -23,20 +23,31 @@ npm run dev:server   # API: http://localhost:3001/api/health
 
 ## База данных
 
-Локально используется PostgreSQL, который поднимает Prisma:
+Нужен PostgreSQL 17. Строка подключения задаётся в `server/.env`:
+
+```
+DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5433/zapis_naresnichki?sslmode=disable"
+```
+
+Применение схемы и заполнение каталога:
 
 ```bash
 cd server
-npx prisma dev -d        # запустить локальный PostgreSQL в фоне
-npx prisma dev ls        # взять строку подключения
-npx prisma migrate dev   # применить миграции
-npm run db:seed          # заполнить услуги
+npx prisma migrate dev
+npm run db:seed
 ```
 
-Строка подключения из `prisma dev ls` указывается в `server/.env`, имя базы —
-`zapis_naresnichki`. После перезагрузки компьютера сервер поднимается командой
-`npx prisma dev start default`. В продакшене `DATABASE_URL` заменяется строкой
-подключения к обычному PostgreSQL.
+Локальная установка на этой машине: бинарники в
+`C:\Users\Public\pgsql-17-native`, данные в `C:\Users\Public\pgdata\zapis`,
+порт 5433. Запуск и остановка:
+
+```bash
+"C:\Users\Public\pgsql-17-native\bin\pg_ctl.exe" -D "C:\Users\Public\pgdata\zapis" -l "C:\Users\Public\pgdata\zapis\logfile" -o "-p 5433 -c listen_addresses=127.0.0.1" start
+"C:\Users\Public\pgsql-17-native\bin\pg_ctl.exe" -D "C:\Users\Public\pgdata\zapis" stop
+```
+
+В продакшене достаточно заменить `DATABASE_URL` на строку подключения
+к рабочему PostgreSQL.
 
 ## Структура
 
@@ -59,6 +70,10 @@ docs/         архитектура, API, CJM (следующий этап)
 
 ## Текущий статус
 
-Каркас: маршруты всех экранов, светлая и тёмная темы, дизайн-токены FOX_LASHES.
-Каталог и карточка услуги работают на данных из PostgreSQL; на бэкенде —
-`GET /api/services` и `GET /api/services/:slug`. Остальные экраны — заглушки.
+Работают каталог, карточка услуги, форма заявки, экран «Заявка отправлена»
+и панель мастера. Данные хранятся в PostgreSQL. Реализованные эндпоинты:
+`GET /api/services`, `GET /api/services/:slug`, `POST /api/requests`,
+`GET /api/requests/:token`, `POST /api/master/login`, `GET /api/master/requests`.
+
+Вход мастера — по паролю из `MASTER_PASSWORD` в `server/.env`. История заявок
+клиента, календарь и предложение слотов — следующие этапы.

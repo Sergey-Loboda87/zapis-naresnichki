@@ -1,14 +1,26 @@
 import axios from 'axios'
 
-const TOKEN_KEY = 'master_token'
+export const MASTER_TOKEN_KEY = 'master_token'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '/api',
   timeout: 15_000,
 })
 
+export function getMasterToken() {
+  return localStorage.getItem(MASTER_TOKEN_KEY)
+}
+
+export function setMasterToken(token: string) {
+  localStorage.setItem(MASTER_TOKEN_KEY, token)
+}
+
+export function clearMasterToken() {
+  localStorage.removeItem(MASTER_TOKEN_KEY)
+}
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = getMasterToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -21,4 +33,8 @@ export function getErrorMessage(error: unknown): string {
     return data?.message ?? error.message
   }
   return 'Не удалось выполнить запрос'
+}
+
+export function isUnauthorized(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 401
 }

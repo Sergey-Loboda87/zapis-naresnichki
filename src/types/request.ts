@@ -1,0 +1,35 @@
+export type RequestStatus =
+  | 'NEW'
+  | 'IN_PROGRESS'
+  | 'SLOTS_PROPOSED'
+  | 'CONFIRMED'
+  | 'CANCELLED'
+
+export interface ServiceBrief {
+  slug: string
+  title: string
+  price: number
+  durationMin: number
+  photoUrl?: string | null
+}
+
+export interface RequestSummary {
+  publicToken: string
+  clientName: string
+  desiredDate: string
+  comment: string | null
+  status: RequestStatus
+  createdAt: string
+  service: ServiceBrief
+}
+
+export interface MasterRequest {
+  id: string
+  clientName: string
+  contact: string
+  desiredDate: string
+  comment: string | null
+  status: RequestStatus
+  createdAt: string
+  service: ServiceBrief
+}
