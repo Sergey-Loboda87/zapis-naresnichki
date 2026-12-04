@@ -114,6 +114,7 @@ async function runFlush(): Promise<FlushQueueResult> {
         clientName: item.clientName,
         contact: item.contact,
         desiredDate: item.desiredDate,
+        desiredTime: item.desiredTime,
         comment: item.comment,
       })
 

@@ -10,7 +10,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "demo:prepare": "tsx scripts/demo-data.ts prepare",
+    "demo:clean": "tsx scripts/demo-data.ts clean"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

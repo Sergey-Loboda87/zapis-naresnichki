@@ -7,6 +7,7 @@ import {
   DEFAULT_DAY_SCHEDULE,
   timeToMinutes,
 } from '../lib/availability.js'
+import { isSlotConflictError } from '../lib/conflicts.js'
 import { notifyClient } from '../lib/push.js'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -57,6 +58,18 @@ const proposeSchema = z.object({
     )
     .min(1, 'Выберите хотя бы один слот')
     .max(4, 'Можно предложить не больше 4 слотов'),
+})
+
+const masterMessageSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Напишите сообщение')
+    .max(1000, 'Слишком длинное сообщение'),
+})
+
+const acceptClientTimeSchema = z.object({
+  messageId: z.string().min(1),
 })
 
 function todayIso() {
@@ -150,6 +163,7 @@ function findMasterRequest(id: string) {
       clientName: true,
       contact: true,
       desiredDate: true,
+      desiredTime: true,
       comment: true,
       status: true,
       createdAt: true,
@@ -169,6 +183,19 @@ function findMasterRequest(id: string) {
           startTime: true,
           endTime: true,
           status: true,
+        },
+      },
+      messages: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          author: true,
+          text: true,
+          proposedDate: true,
+          proposedStartTime: true,
+          proposedEndTime: true,
+          acceptedAt: true,
+          createdAt: true,
         },
       },
     },
@@ -551,6 +578,8 @@ export async function scheduleRoutes(app: FastifyInstance) {
         date: Date
         startTime: string
         endTime: string
+        startMin: number
+        endMin: number
       }> = []
 
       for (const slot of input) {
@@ -582,6 +611,8 @@ export async function scheduleRoutes(app: FastifyInstance) {
           date: dateFromIso(slot.date),
           startTime: match.startTime,
           endTime: match.endTime,
+          startMin: timeToMinutes(match.startTime),
+          endMin: timeToMinutes(match.endTime),
         })
       }
 
@@ -601,6 +632,185 @@ export async function scheduleRoutes(app: FastifyInstance) {
         body: `Выберите удобный слот: ${item.service.title}`,
         url: `/sent/${item.publicToken}`,
         tag: `slots-${item.id}`,
+      })
+
+      return findMasterRequest(item.id)
+    },
+  )
+
+  app.post<{ Params: { id: string } }>(
+    '/api/master/requests/:id/messages',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const parsed = masterMessageSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ message: parsed.error.issues[0]?.message ?? 'Проверьте данные' })
+      }
+
+      const item = await prisma.request.findUnique({
+        where: { id: request.params.id },
+        select: { id: true, status: true, publicToken: true },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка отменена' })
+      }
+
+      await prisma.requestMessage.create({
+        data: {
+          requestId: item.id,
+          author: 'MASTER',
+          text: parsed.data.text,
+        },
+      })
+
+      notifyClient(item.id, {
+        title: 'Сообщение от мастера',
+        body: parsed.data.text,
+        url: `/sent/${item.publicToken}`,
+        tag: `message-${item.id}`,
+      })
+
+      return findMasterRequest(item.id)
+    },
+  )
+
+  app.post<{ Params: { id: string } }>(
+    '/api/master/requests/:id/accept-client-time',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const parsed = acceptClientTimeSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply.code(400).send({ message: 'Выберите предложение' })
+      }
+
+      const item = await prisma.request.findUnique({
+        where: { id: request.params.id },
+        select: {
+          id: true,
+          status: true,
+          publicToken: true,
+          service: { select: { durationMin: true } },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CONFIRMED') {
+        return reply.code(409).send({ message: 'Запись уже подтверждена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка отменена' })
+      }
+
+      const message = await prisma.requestMessage.findFirst({
+        where: {
+          id: parsed.data.messageId,
+          requestId: item.id,
+          author: 'CLIENT',
+        },
+        select: {
+          id: true,
+          proposedDate: true,
+          proposedStartTime: true,
+          acceptedAt: true,
+        },
+      })
+
+      if (!message) {
+        return reply.code(404).send({ message: 'Предложение не найдено' })
+      }
+
+      if (!message.proposedDate || !message.proposedStartTime) {
+        return reply
+          .code(400)
+          .send({ message: 'В сообщении нет предложенного времени' })
+      }
+
+      if (message.acceptedAt) {
+        return reply
+          .code(409)
+          .send({ message: 'Это предложение уже принято' })
+      }
+
+      const dateIso = isoFromDate(message.proposedDate)
+
+      if (dateIso < todayIso()) {
+        return reply.code(400).send({ message: 'Дата уже прошла' })
+      }
+
+      const availability = await loadAvailability(
+        dateIso,
+        item.service.durationMin,
+      )
+      const match = availability.freeSlots.find(
+        (slot) => slot.startTime === message.proposedStartTime,
+      )
+
+      if (!match) {
+        return reply.code(409).send({
+          message: 'Это время уже занято. Предложите другое.',
+        })
+      }
+
+      try {
+        await prisma.$transaction([
+          prisma.requestSlot.create({
+            data: {
+              requestId: item.id,
+              date: message.proposedDate,
+              startTime: match.startTime,
+              endTime: match.endTime,
+              startMin: timeToMinutes(match.startTime),
+              endMin: timeToMinutes(match.endTime),
+              status: 'CONFIRMED',
+            },
+          }),
+          prisma.requestSlot.deleteMany({
+            where: { requestId: item.id, status: 'PROPOSED' },
+          }),
+          prisma.requestMessage.update({
+            where: { id: message.id },
+            data: { acceptedAt: new Date() },
+          }),
+          prisma.requestMessage.create({
+            data: {
+              requestId: item.id,
+              author: 'MASTER',
+              text: 'Подтверждаю это время',
+            },
+          }),
+          prisma.request.update({
+            where: { id: item.id },
+            data: { status: 'CONFIRMED' },
+          }),
+        ])
+      } catch (error) {
+        if (isSlotConflictError(error)) {
+          return reply.code(409).send({
+            message: 'Это время уже занято. Предложите другое.',
+          })
+        }
+
+        throw error
+      }
+
+      notifyClient(item.id, {
+        title: 'Запись подтверждена',
+        body: `${dateIso}, ${match.startTime}–${match.endTime}`,
+        url: `/sent/${item.publicToken}`,
+        tag: `confirmed-${item.id}`,
       })
 
       return findMasterRequest(item.id)

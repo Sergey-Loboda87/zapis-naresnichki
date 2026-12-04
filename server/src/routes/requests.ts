@@ -1,7 +1,27 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db.js'
+import {
+  minutesToTime,
+  STANDARD_SLOT_STARTS,
+  timeToMinutes,
+} from '../lib/availability.js'
+import { isSlotConflictError } from '../lib/conflicts.js'
 import { notifyMaster } from '../lib/push.js'
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+function dateFromIso(value: string) {
+  return new Date(`${value}T00:00:00.000Z`)
+}
+
+function isIsoDate(value: string) {
+  if (!DATE_PATTERN.test(value)) return false
+
+  const date = dateFromIso(value)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
 
 const createRequestSchema = z.object({
   serviceSlug: z.string().min(1),
@@ -11,10 +31,25 @@ const createRequestSchema = z.object({
     .trim()
     .min(5, 'Укажите телефон или мессенджер')
     .max(100),
-  desiredDate: z
+  desiredDate: z.string().refine(isIsoDate, 'Некорректная дата'),
+  desiredTime: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Некорректная дата'),
+    .refine((value) => STANDARD_SLOT_STARTS.includes(value), 'Недопустимое время')
+    .optional(),
   comment: z.string().trim().max(500).optional(),
+})
+
+const clientMessageSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Напишите сообщение')
+    .max(1000, 'Слишком длинное сообщение'),
+  proposedDate: z.string().refine(isIsoDate, 'Некорректная дата').optional(),
+  proposedStartTime: z
+    .string()
+    .regex(TIME_PATTERN, 'Некорректное время')
+    .optional(),
 })
 
 function todayIso() {
@@ -30,6 +65,7 @@ function findPublicRequest(token: string) {
       publicToken: true,
       clientName: true,
       desiredDate: true,
+      desiredTime: true,
       comment: true,
       status: true,
       createdAt: true,
@@ -50,6 +86,19 @@ function findPublicRequest(token: string) {
           startTime: true,
           endTime: true,
           status: true,
+        },
+      },
+      messages: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          author: true,
+          text: true,
+          proposedDate: true,
+          proposedStartTime: true,
+          proposedEndTime: true,
+          acceptedAt: true,
+          createdAt: true,
         },
       },
     },
@@ -89,7 +138,8 @@ export async function requestsRoutes(app: FastifyInstance) {
         serviceId: service.id,
         clientName: input.clientName,
         contact: input.contact,
-        desiredDate: new Date(`${input.desiredDate}T00:00:00.000Z`),
+        desiredDate: dateFromIso(input.desiredDate),
+        desiredTime: input.desiredTime ?? null,
         comment: input.comment || null,
       },
       select: { id: true, publicToken: true, status: true },
@@ -106,7 +156,7 @@ export async function requestsRoutes(app: FastifyInstance) {
         'Новая заявка',
         input.clientName,
         service.title,
-        `Желаемая дата: ${input.desiredDate}`,
+        `Желаемая дата: ${input.desiredDate}${input.desiredTime ? `, ${input.desiredTime}` : ''}`,
         `Контакт: ${input.contact}`,
       ].join('\n'),
     )
@@ -196,19 +246,29 @@ export async function requestsRoutes(app: FastifyInstance) {
         })
       }
 
-      await prisma.$transaction([
-        prisma.requestSlot.update({
-          where: { id: slot.id },
-          data: { status: 'CONFIRMED' },
-        }),
-        prisma.requestSlot.deleteMany({
-          where: { requestId: item.id, status: 'PROPOSED' },
-        }),
-        prisma.request.update({
-          where: { id: item.id },
-          data: { status: 'CONFIRMED' },
-        }),
-      ])
+      try {
+        await prisma.$transaction([
+          prisma.requestSlot.update({
+            where: { id: slot.id },
+            data: { status: 'CONFIRMED' },
+          }),
+          prisma.requestSlot.deleteMany({
+            where: { requestId: item.id, status: 'PROPOSED' },
+          }),
+          prisma.request.update({
+            where: { id: item.id },
+            data: { status: 'CONFIRMED' },
+          }),
+        ])
+      } catch (error) {
+        if (isSlotConflictError(error)) {
+          return reply.code(409).send({
+            message: 'Это время уже занято. Выберите другой слот.',
+          })
+        }
+
+        throw error
+      }
 
       const slotDate = slot.date.toISOString().slice(0, 10)
 
@@ -224,6 +284,126 @@ export async function requestsRoutes(app: FastifyInstance) {
           item.clientName,
           item.service.title,
           `${slotDate} ${slot.startTime}–${slot.endTime}`,
+        ].join('\n'),
+      )
+
+      return findPublicRequest(request.params.token)
+    },
+  )
+
+  app.post<{ Params: { token: string } }>(
+    '/api/requests/:token/messages',
+    async (request, reply) => {
+      const parsed = clientMessageSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ message: parsed.error.issues[0]?.message ?? 'Проверьте данные' })
+      }
+
+      const input = parsed.data
+
+      if (Boolean(input.proposedDate) !== Boolean(input.proposedStartTime)) {
+        return reply
+          .code(400)
+          .send({ message: 'Укажите дату и время предложения' })
+      }
+
+      if (
+        input.proposedStartTime &&
+        !STANDARD_SLOT_STARTS.includes(input.proposedStartTime)
+      ) {
+        return reply
+          .code(400)
+          .send({ message: 'Выберите одно из стандартных времён' })
+      }
+
+      if (input.proposedDate && input.proposedDate < todayIso()) {
+        return reply
+          .code(400)
+          .send({ message: 'Дата не может быть в прошлом' })
+      }
+
+      const item = await prisma.request.findUnique({
+        where: { publicToken: request.params.token },
+        select: {
+          id: true,
+          status: true,
+          clientName: true,
+          service: { select: { title: true, durationMin: true } },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка отменена' })
+      }
+
+      if (input.proposedStartTime && item.status === 'CONFIRMED') {
+        return reply.code(409).send({ message: 'Запись уже подтверждена' })
+      }
+
+      let proposedEndTime: string | null = null
+
+      if (input.proposedStartTime) {
+        const endMin =
+          timeToMinutes(input.proposedStartTime) + item.service.durationMin
+
+        if (endMin > 23 * 60 + 59) {
+          return reply
+            .code(400)
+            .send({ message: 'Услуга не помещается в этот день' })
+        }
+
+        proposedEndTime = minutesToTime(endMin)
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.requestMessage.create({
+          data: {
+            requestId: item.id,
+            author: 'CLIENT',
+            text: input.text,
+            proposedDate: input.proposedDate
+              ? dateFromIso(input.proposedDate)
+              : null,
+            proposedStartTime: input.proposedStartTime ?? null,
+            proposedEndTime,
+          },
+        })
+
+        if (input.proposedStartTime) {
+          await tx.request.update({
+            where: { id: item.id },
+            data: { status: 'IN_PROGRESS' },
+          })
+        }
+      })
+
+      const proposalText = input.proposedStartTime
+        ? `\nПредлагает: ${input.proposedDate} ${input.proposedStartTime}–${proposedEndTime}`
+        : ''
+
+      notifyMaster(
+        {
+          title: input.proposedStartTime
+            ? 'Клиент предлагает время'
+            : 'Сообщение от клиента',
+          body: `${item.clientName}: ${input.text}`,
+          url: `/master/requests/${item.id}`,
+          tag: `message-${item.id}`,
+        },
+        [
+          input.proposedStartTime
+            ? 'Клиент предлагает время'
+            : 'Сообщение от клиента',
+          item.clientName,
+          item.service.title,
+          `${input.text}${proposalText}`,
         ].join('\n'),
       )
 

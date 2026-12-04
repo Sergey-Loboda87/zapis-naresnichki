@@ -38,18 +38,20 @@ enum RequestStatus {
 }
 
 model Request {
-  id          String        @id @default(cuid())
-  publicToken String        @unique @default(uuid()) @map("public_token")
-  service     Service       @relation(fields: [serviceId], references: [id])
-  serviceId   String        @map("service_id")
-  clientName  String        @map("client_name")
+  id          String           @id @default(cuid())
+  publicToken String           @unique @default(uuid()) @map("public_token")
+  service     Service          @relation(fields: [serviceId], references: [id])
+  serviceId   String           @map("service_id")
+  clientName  String           @map("client_name")
   contact     String
-  desiredDate DateTime      @db.Date @map("desired_date")
+  desiredDate DateTime         @db.Date @map("desired_date")
+  desiredTime String?          @map("desired_time")
   comment     String?
-  status      RequestStatus @default(NEW)
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
+  status      RequestStatus    @default(NEW)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
   slots       RequestSlot[]
+  messages    RequestMessage[]
 
   @@index([status, createdAt])
   @@map("requests")
@@ -94,6 +96,8 @@ model RequestSlot {
   date      DateTime          @db.Date
   startTime String            @map("start_time")
   endTime   String            @map("end_time")
+  startMin  Int               @map("start_min")
+  endMin    Int               @map("end_min")
   status    RequestSlotStatus @default(PROPOSED)
   createdAt DateTime          @default(now()) @map("created_at")
 
@@ -105,6 +109,27 @@ model RequestSlot {
 enum PushAudience {
   CLIENT
   MASTER
+}
+
+enum MessageAuthor {
+  CLIENT
+  MASTER
+}
+
+model RequestMessage {
+  id                String        @id @default(cuid())
+  request           Request       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  requestId         String        @map("request_id")
+  author            MessageAuthor
+  text              String
+  proposedDate      DateTime?     @db.Date @map("proposed_date")
+  proposedStartTime String?       @map("proposed_start_time")
+  proposedEndTime   String?       @map("proposed_end_time")
+  acceptedAt        DateTime?     @map("accepted_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  @@index([requestId, createdAt])
+  @@map("request_messages")
 }
 
 model PushSubscription {

@@ -46,13 +46,14 @@ export async function masterRoutes(app: FastifyInstance) {
     '/api/master/requests',
     { preHandler: authenticate },
     async () => {
-      return prisma.request.findMany({
+      const items = await prisma.request.findMany({
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
           clientName: true,
           contact: true,
           desiredDate: true,
+          desiredTime: true,
           comment: true,
           status: true,
           createdAt: true,
@@ -64,8 +65,22 @@ export async function masterRoutes(app: FastifyInstance) {
               durationMin: true,
             },
           },
+          messages: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              author: true,
+              text: true,
+              createdAt: true,
+            },
+          },
         },
       })
+
+      return items.map(({ messages, ...item }) => ({
+        ...item,
+        lastMessage: messages[0] ?? null,
+      }))
     },
   )
 
