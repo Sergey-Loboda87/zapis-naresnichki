@@ -139,21 +139,26 @@ public/icons/ PWA-иконки 192/512 и maskable
 
 Работают каталог, карточка услуги, форма заявки, экран «Заявка отправлена»,
 история заявок клиента, панель мастера, календарь занятости, предложение
-слотов, подтверждение записи клиентом, офлайн-режим и push-уведомления.
-Токены заявок клиента хранятся в `localStorage`, поэтому история привязана
-к браузеру. Данные хранятся в PostgreSQL. Маршруты загружаются лениво,
-поэтому стартовый бандл меньше 500 КБ.
+слотов, переписка клиента с мастером, встречное время, подтверждение записи,
+офлайн-режим и push-уведомления. Клиент может выбрать желаемое время при
+записи, отказаться от предложенного слота, написать причину и предложить своё
+время. Токены заявок клиента хранятся в `localStorage`, поэтому история
+привязана к браузеру. Данные хранятся в PostgreSQL. Маршруты загружаются
+лениво, поэтому стартовый бандл меньше 500 КБ.
 
 Реализованные эндпоинты:
 
 - `GET /api/services`, `GET /api/services/:slug`
 - `POST /api/requests`, `GET /api/requests/:token`
 - `POST /api/requests/:token/confirm-slot`
+- `POST /api/requests/:token/messages`
 - `POST /api/master/login`, `GET /api/master/requests`
 - `PATCH /api/master/requests/:id/status`
 - `GET /api/master/requests/:id`
 - `GET /api/master/requests/:id/free-slots?date=`
 - `POST /api/master/requests/:id/slots`
+- `POST /api/master/requests/:id/messages`
+- `POST /api/master/requests/:id/accept-client-time`
 - `GET /api/master/schedule?month=`, `GET|PUT /api/master/schedule/:date`
 - `POST /api/master/busy-blocks`, `DELETE /api/master/busy-blocks/:id`
 - `GET /api/push/public-key`
@@ -164,7 +169,9 @@ public/icons/ PWA-иконки 192/512 и maskable
 фильтруются рабочим днём, перерывом, ручными занятыми блоками и уже
 подтверждёнными записями; на одну дату можно выбрать от одного до четырёх
 вариантов.
-Клиент подтверждает один из предложенных слотов. Пересечение с существующей
+Клиент подтверждает предложенный слот или пишет мастеру, почему время
+не подходит, и предлагает своё. Мастер может ответить в переписке или
+подтвердить встречное время одним действием. Пересечение с существующей
 записью блокируется в API и на уровне PostgreSQL: exclusion-ограничение
 `request_slots_confirmed_no_overlap` не даёт подтвердить два пересекающихся
 слота даже при одновременных запросах.

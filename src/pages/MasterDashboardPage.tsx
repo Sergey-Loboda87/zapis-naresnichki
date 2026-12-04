@@ -159,7 +159,10 @@ export function MasterDashboardPage() {
             <dl className="grid gap-1 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-muted-foreground">Желаемая дата</dt>
-                <dd>{formatDate(request.desiredDate)}</dd>
+                <dd>
+                  {formatDate(request.desiredDate)}
+                  {request.desiredTime ? `, ${request.desiredTime}` : ''}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Контакт</dt>
@@ -170,6 +173,13 @@ export function MasterDashboardPage() {
             {request.comment && (
               <p className="rounded-lg bg-secondary/50 p-3 text-sm">
                 {request.comment}
+              </p>
+            )}
+
+            {request.lastMessage?.author === 'CLIENT' && (
+              <p className="line-clamp-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+                <span className="font-medium">Сообщение клиента:</span>{' '}
+                {request.lastMessage.text}
               </p>
             )}
 

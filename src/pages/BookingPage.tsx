@@ -11,6 +11,7 @@ import { formatDate, todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
 import { enqueueRequest } from '@/lib/offlineQueue'
 import { addRequestToken } from '@/lib/requestTokens'
+import { STANDARD_SLOT_STARTS } from '@/lib/slots'
 
 const bookingSchema = z.object({
   clientName: z
@@ -27,6 +28,13 @@ const bookingSchema = z.object({
     .string()
     .min(1, 'Выберите дату')
     .refine((value) => value >= todayIso(), 'Дата не может быть в прошлом'),
+  desiredTime: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || STANDARD_SLOT_STARTS.includes(value),
+      'Недопустимое время',
+    ),
   comment: z
     .string()
     .trim()
@@ -46,6 +54,7 @@ export function BookingPage() {
   const [queued, setQueued] = useState<{
     clientName: string
     desiredDate: string
+    desiredTime?: string
   } | null>(null)
 
   const {
@@ -59,6 +68,7 @@ export function BookingPage() {
       clientName: '',
       contact: '',
       desiredDate: '',
+      desiredTime: '',
       comment: '',
     },
   })
@@ -71,6 +81,7 @@ export function BookingPage() {
       clientName: values.clientName,
       contact: values.contact,
       desiredDate: values.desiredDate,
+      desiredTime: values.desiredTime || undefined,
       comment: values.comment?.trim() || undefined,
     }
 
@@ -80,6 +91,7 @@ export function BookingPage() {
         setQueued({
           clientName: values.clientName,
           desiredDate: values.desiredDate,
+          desiredTime: values.desiredTime || undefined,
         })
       } catch {
         setError('root', {
@@ -146,6 +158,7 @@ export function BookingPage() {
           <p className="text-lg font-medium">{service.title}</p>
           <p className="text-sm text-muted-foreground">
             Желаемая дата: {formatDate(queued.desiredDate)}
+            {queued.desiredTime ? `, ${queued.desiredTime}` : ''}
           </p>
           <p className="text-sm text-muted-foreground">
             Имя: {queued.clientName}
@@ -219,20 +232,37 @@ export function BookingPage() {
           </label>
         </div>
 
-        <label className="space-y-1.5 text-sm font-medium">
-          <span>Желаемая дата</span>
-          <input
-            {...register('desiredDate')}
-            type="date"
-            min={todayIso()}
-            className={inputClass}
-          />
-          {errors.desiredDate && (
-            <span className="block text-xs text-destructive">
-              {errors.desiredDate.message}
-            </span>
-          )}
-        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>Желаемая дата</span>
+            <input
+              {...register('desiredDate')}
+              type="date"
+              min={todayIso()}
+              className={inputClass}
+            />
+            {errors.desiredDate && (
+              <span className="block text-xs text-destructive">
+                {errors.desiredDate.message}
+              </span>
+            )}
+          </label>
+
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>Желаемое время</span>
+            <select
+              {...register('desiredTime')}
+              className={inputClass}
+            >
+              <option value="">Любое</option>
+              {STANDARD_SLOT_STARTS.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <label className="space-y-1.5 text-sm font-medium">
           <span>Комментарий</span>

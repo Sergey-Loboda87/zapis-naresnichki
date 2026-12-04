@@ -132,6 +132,7 @@ async function prepare() {
       clientName: DEMO_NAME,
       contact: DEMO_CONTACT,
       desiredDate: date,
+      desiredTime: '14:30',
       comment: 'Демонстрационная заявка для показа',
     },
     select: { id: true, publicToken: true },
