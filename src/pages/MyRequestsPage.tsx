@@ -181,7 +181,10 @@ export function MyRequestsPage() {
               <dl className="grid gap-1 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-muted-foreground">Желаемая дата</dt>
-                  <dd>{formatDate(request.desiredDate)}</dd>
+                  <dd>
+                    {formatDate(request.desiredDate)}
+                    {request.desiredTime ? `, ${request.desiredTime}` : ''}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Имя</dt>
@@ -210,6 +213,15 @@ export function MyRequestsPage() {
                   время.
                 </p>
               ) : null}
+
+              {request.messages.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Переписка: {request.messages.length}{' '}
+                  {request.messages.length === 1
+                    ? 'сообщение'
+                    : 'сообщений'}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                 <p className="text-xs text-muted-foreground">

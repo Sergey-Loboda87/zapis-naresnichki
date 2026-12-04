@@ -6,11 +6,14 @@ import {
   isUnauthorized,
 } from '@/api/client'
 import {
+  acceptClientTime,
   fetchFreeSlots,
   fetchMasterRequest,
   proposeRequestSlots,
+  sendMasterMessage,
 } from '@/api/schedule'
 import { Button } from '@/components/ui/button'
+import { RequestChat } from '@/features/requests/RequestChat'
 import {
   formatDate,
   formatDateTime,
@@ -24,7 +27,7 @@ import {
   requestStatusLabels,
 } from '@/lib/requestStatus'
 import { cn } from '@/lib/utils'
-import type { MasterRequestDetail } from '@/types/request'
+import type { MasterRequestDetail, RequestMessage } from '@/types/request'
 import type { DayAvailability } from '@/types/schedule'
 
 const inputClass =
@@ -56,6 +59,13 @@ export function MasterRequestPage() {
   const [selectedSlots, setSelectedSlots] = useState<SelectedSlot[]>([])
   const [proposing, setProposing] = useState(false)
   const [proposalError, setProposalError] = useState<string | null>(null)
+
+  const [chatSending, setChatSending] = useState(false)
+  const [chatError, setChatError] = useState<string | null>(null)
+  const [acceptingMessageId, setAcceptingMessageId] = useState<string | null>(
+    null,
+  )
+  const [acceptError, setAcceptError] = useState<string | null>(null)
 
   const redirectToLogin = useCallback(() => {
     clearMasterToken()
@@ -195,6 +205,46 @@ export function MasterRequestPage() {
     }
   }
 
+  async function handleSendMessage(text: string) {
+    if (!request) throw new Error('Заявка не найдена')
+
+    setChatSending(true)
+    setChatError(null)
+
+    try {
+      setRequest(await sendMasterMessage(request.id, text))
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        throw reason
+      }
+      setChatError(getErrorMessage(reason))
+      throw reason
+    } finally {
+      setChatSending(false)
+    }
+  }
+
+  async function handleAcceptProposal(message: RequestMessage) {
+    if (!request) return
+
+    setAcceptingMessageId(message.id)
+    setAcceptError(null)
+
+    try {
+      setRequest(await acceptClientTime(request.id, message.id))
+      setAvailabilityVersion((version) => version + 1)
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        return
+      }
+      setAcceptError(getErrorMessage(reason))
+    } finally {
+      setAcceptingMessageId(null)
+    }
+  }
+
   if (loading) {
     return <p className="text-sm text-muted-foreground">Загружаем заявку…</p>
   }
@@ -265,7 +315,10 @@ export function MasterRequestPage() {
         </div>
         <div>
           <p className="text-muted-foreground">Желаемая дата</p>
-          <p>{formatDate(request.desiredDate)}</p>
+          <p>
+            {formatDate(request.desiredDate)}
+            {request.desiredTime ? `, ${request.desiredTime}` : ''}
+          </p>
         </div>
         <div>
           <p className="text-muted-foreground">Контакт</p>
@@ -316,6 +369,18 @@ export function MasterRequestPage() {
           </ul>
         </div>
       )}
+
+      <RequestChat
+        messages={request.messages}
+        viewer="MASTER"
+        onSend={handleSendMessage}
+        sending={chatSending}
+        error={chatError}
+        disabled={request.status === 'CANCELLED'}
+        onAcceptProposal={handleAcceptProposal}
+        acceptingMessageId={acceptingMessageId}
+        acceptError={acceptError}
+      />
 
       {canPropose && (
         <div className="space-y-4 rounded-2xl border bg-card p-5">

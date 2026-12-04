@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '@/api/client'
 import {
   confirmRequestSlot,
   fetchRequestByToken,
+  sendClientMessage,
 } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { RequestPushCard } from '@/features/push/RequestPushCard'
-import { formatDate } from '@/lib/date'
+import { RequestChat } from '@/features/requests/RequestChat'
+import { formatDate, isoDateOnly, todayIso } from '@/lib/date'
 import { formatTimeRange } from '@/lib/format'
 import {
   requestStatusBadgeClass,
   requestStatusLabels,
 } from '@/lib/requestStatus'
-import type { RequestSummary } from '@/types/request'
+import { STANDARD_SLOT_STARTS } from '@/lib/slots'
+import type { RequestSlot, RequestSummary } from '@/types/request'
+
+const inputClass =
+  'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
 
 export function RequestSentPage() {
   const { token } = useParams<{ token?: string }>()
@@ -24,6 +30,16 @@ export function RequestSentPage() {
     null,
   )
   const [confirmError, setConfirmError] = useState<string | null>(null)
+
+  const [counterSlot, setCounterSlot] = useState<RequestSlot | null>(null)
+  const [counterText, setCounterText] = useState('')
+  const [counterDate, setCounterDate] = useState('')
+  const [counterTime, setCounterTime] = useState(STANDARD_SLOT_STARTS[0])
+  const [counterSending, setCounterSending] = useState(false)
+  const [counterError, setCounterError] = useState<string | null>(null)
+
+  const [chatSending, setChatSending] = useState(false)
+  const [chatError, setChatError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!token) {
@@ -63,6 +79,66 @@ export function RequestSentPage() {
     }
   }
 
+  function openCounterOffer(slot: RequestSlot) {
+    const desired = request ? isoDateOnly(request.desiredDate) : todayIso()
+
+    setCounterSlot(slot)
+    setCounterText('')
+    setCounterDate(desired >= todayIso() ? desired : todayIso())
+    setCounterTime(
+      request?.desiredTime && STANDARD_SLOT_STARTS.includes(request.desiredTime)
+        ? request.desiredTime
+        : STANDARD_SLOT_STARTS[0],
+    )
+    setCounterError(null)
+  }
+
+  async function handleCounterOffer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!token || !counterSlot) return
+
+    if (!counterText.trim()) {
+      setCounterError('Напишите, почему это время не подходит')
+      return
+    }
+
+    setCounterSending(true)
+    setCounterError(null)
+
+    try {
+      const updated = await sendClientMessage(token, {
+        text: counterText.trim(),
+        proposedDate: counterDate,
+        proposedStartTime: counterTime,
+      })
+
+      setRequest(updated)
+      setCounterSlot(null)
+    } catch (reason) {
+      setCounterError(getErrorMessage(reason))
+      void load()
+    } finally {
+      setCounterSending(false)
+    }
+  }
+
+  async function handleSendMessage(text: string) {
+    if (!token) throw new Error('Заявка не найдена')
+
+    setChatSending(true)
+    setChatError(null)
+
+    try {
+      setRequest(await sendClientMessage(token, { text }))
+    } catch (reason) {
+      setChatError(getErrorMessage(reason))
+      throw reason
+    } finally {
+      setChatSending(false)
+    }
+  }
+
   const proposedSlots =
     request?.slots.filter((slot) => slot.status === 'PROPOSED') ?? []
   const confirmedSlot = request?.slots.find(
@@ -79,8 +155,8 @@ export function RequestSentPage() {
           Заявка отправлена
         </h1>
         <p className="text-muted-foreground">
-          Мастер увидит заявку и предложит свободные слоты. Уведомление
-          появится в приложении.
+          Мастер предложит свободные слоты или ответит в переписке.
+          Уведомление появится в приложении.
         </p>
       </div>
 
@@ -104,6 +180,7 @@ export function RequestSentPage() {
           <p className="text-lg font-medium">{request.service.title}</p>
           <p className="text-sm text-muted-foreground">
             Желаемая дата: {formatDate(request.desiredDate)}
+            {request.desiredTime ? `, ${request.desiredTime}` : ''}
           </p>
           {request.comment && (
             <p className="text-sm text-muted-foreground">
@@ -127,44 +204,145 @@ export function RequestSentPage() {
         </div>
       )}
 
-      {request?.status === 'SLOTS_PROPOSED' && proposedSlots.length > 0 && (
-        <div className="space-y-4 rounded-2xl border bg-card p-6">
+      {request &&
+        request.status !== 'CONFIRMED' &&
+        request.status !== 'CANCELLED' &&
+        proposedSlots.length > 0 && (
+          <div className="space-y-4 rounded-2xl border bg-card p-6">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">
+                Мастер предложил время
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Подтвердите удобный вариант или предложите своё время.
+              </p>
+            </div>
+
+            <ul className="space-y-2">
+              {proposedSlots.map((slot) => (
+                <li
+                  key={slot.id}
+                  className="space-y-3 rounded-xl border p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{formatDate(slot.date)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatTimeRange(slot.startTime, slot.endTime)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={confirmingSlotId !== null}
+                        onClick={() => void handleConfirm(slot.id)}
+                      >
+                        {confirmingSlotId === slot.id
+                          ? 'Подтверждаем…'
+                          : 'Подтвердить'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={counterSending}
+                        onClick={() => openCounterOffer(slot)}
+                      >
+                        Не подходит
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {confirmError && (
+              <p className="text-sm text-destructive">{confirmError}</p>
+            )}
+          </div>
+        )}
+
+      {counterSlot && (
+        <form
+          onSubmit={handleCounterOffer}
+          className="space-y-4 rounded-2xl border bg-card p-6"
+        >
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">Мастер предложил время</h2>
+            <h2 className="text-lg font-semibold">Предложить своё время</h2>
             <p className="text-sm text-muted-foreground">
-              Выберите удобный вариант — запись подтвердится автоматически.
+              Слот {formatDate(counterSlot.date)},{' '}
+              {formatTimeRange(counterSlot.startTime, counterSlot.endTime)} не
+              подходит. Напишите причину и выберите удобное время.
             </p>
           </div>
 
-          <ul className="space-y-2">
-            {proposedSlots.map((slot) => (
-              <li
-                key={slot.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
-              >
-                <div>
-                  <p className="font-medium">{formatDate(slot.date)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {formatTimeRange(slot.startTime, slot.endTime)}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  disabled={confirmingSlotId !== null}
-                  onClick={() => void handleConfirm(slot.id)}
-                >
-                  {confirmingSlotId === slot.id
-                    ? 'Подтверждаем…'
-                    : 'Подтвердить'}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>Почему не подходит</span>
+            <textarea
+              value={counterText}
+              onChange={(event) => setCounterText(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              placeholder="Например: в это время работаю, удобнее после 17:00"
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+          </label>
 
-          {confirmError && (
-            <p className="text-sm text-destructive">{confirmError}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>Дата</span>
+              <input
+                type="date"
+                value={counterDate}
+                min={todayIso()}
+                onChange={(event) => setCounterDate(event.target.value)}
+                className={inputClass}
+              />
+            </label>
+
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>Время</span>
+              <select
+                value={counterTime}
+                onChange={(event) => setCounterTime(event.target.value)}
+                className={inputClass}
+              >
+                {STANDARD_SLOT_STARTS.map((time) => (
+                  <option key={time} value={time}>
+                    {time}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {counterError && (
+            <p className="text-sm text-destructive">{counterError}</p>
           )}
-        </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={counterSending}>
+              {counterSending ? 'Отправляем…' : 'Отправить мастеру'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCounterSlot(null)}
+            >
+              Отмена
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {request && (
+        <RequestChat
+          messages={request.messages}
+          viewer="CLIENT"
+          onSend={handleSendMessage}
+          sending={chatSending}
+          error={chatError}
+          disabled={request.status === 'CANCELLED'}
+        />
       )}
 
       {token &&
