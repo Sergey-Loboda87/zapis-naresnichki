@@ -83,3 +83,19 @@ export async function proposeRequestSlots(
   )
   return data
 }
+
+export async function sendMasterMessage(requestId: string, text: string) {
+  const { data } = await api.post<MasterRequestDetail>(
+    `/master/requests/${encodeURIComponent(requestId)}/messages`,
+    { text },
+  )
+  return data
+}
+
+export async function acceptClientTime(requestId: string, messageId: string) {
+  const { data } = await api.post<MasterRequestDetail>(
+    `/master/requests/${encodeURIComponent(requestId)}/accept-client-time`,
+    { messageId },
+  )
+  return data
+}

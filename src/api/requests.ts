@@ -11,6 +11,7 @@ export interface CreateRequestInput {
   clientName: string
   contact: string
   desiredDate: string
+  desiredTime?: string
   comment?: string
 }
 
@@ -56,6 +57,23 @@ export async function confirmRequestSlot(token: string, slotId: string) {
   const { data } = await api.post<RequestSummary>(
     `/requests/${encodeURIComponent(token)}/confirm-slot`,
     { slotId },
+  )
+  return data
+}
+
+export interface ClientMessageInput {
+  text: string
+  proposedDate?: string
+  proposedStartTime?: string
+}
+
+export async function sendClientMessage(
+  token: string,
+  input: ClientMessageInput,
+) {
+  const { data } = await api.post<RequestSummary>(
+    `/requests/${encodeURIComponent(token)}/messages`,
+    input,
   )
   return data
 }
