@@ -72,6 +72,11 @@ const acceptClientTimeSchema = z.object({
   messageId: z.string().min(1),
 })
 
+const rescheduleSchema = z.object({
+  date: dateSchema,
+  startTime: timeSchema,
+})
+
 function todayIso() {
   const now = new Date()
   const offset = now.getTimezoneOffset()
@@ -131,7 +136,11 @@ function loadDayData(dateIso: string) {
   }))
 }
 
-async function loadAvailability(dateIso: string, durationMin: number) {
+async function loadAvailability(
+  dateIso: string,
+  durationMin: number,
+  excludeRequestId?: string,
+) {
   const data = await loadDayData(dateIso)
   const schedule = schedulePayload(data.scheduleDay)
 
@@ -141,7 +150,11 @@ async function loadAvailability(dateIso: string, durationMin: number) {
       endTime: block.endTime,
     })),
     ...data.slots
-      .filter((slot) => slot.status === 'CONFIRMED')
+      .filter(
+        (slot) =>
+          slot.status === 'CONFIRMED' &&
+          slot.requestId !== excludeRequestId,
+      )
       .map((slot) => ({
         startTime: slot.startTime,
         endTime: slot.endTime,
@@ -183,6 +196,7 @@ function findMasterRequest(id: string) {
           startTime: true,
           endTime: true,
           status: true,
+          createdAt: true,
         },
       },
       messages: {
@@ -501,6 +515,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
       const availability = await loadAvailability(
         date,
         item.service.durationMin,
+        request.params.id,
       )
 
       return {
@@ -514,7 +529,11 @@ export async function scheduleRoutes(app: FastifyInstance) {
           reason: block.reason,
         })),
         confirmed: availability.slots
-          .filter((slot) => slot.status === 'CONFIRMED')
+          .filter(
+            (slot) =>
+              slot.status === 'CONFIRMED' &&
+              slot.requestId !== request.params.id,
+          )
           .map((slot) => ({
             startTime: slot.startTime,
             endTime: slot.endTime,
@@ -706,13 +725,15 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: 'Заявка не найдена' })
       }
 
-      if (item.status === 'CONFIRMED') {
-        return reply.code(409).send({ message: 'Запись уже подтверждена' })
-      }
-
       if (item.status === 'CANCELLED') {
         return reply.code(409).send({ message: 'Заявка отменена' })
       }
+
+      const currentConfirmed = await prisma.requestSlot.findFirst({
+        where: { requestId: item.id, status: 'CONFIRMED' },
+        select: { id: true },
+      })
+      const isReschedule = Boolean(currentConfirmed)
 
       const message = await prisma.requestMessage.findFirst({
         where: {
@@ -753,6 +774,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
       const availability = await loadAvailability(
         dateIso,
         item.service.durationMin,
+        item.id,
       )
       const match = availability.freeSlots.find(
         (slot) => slot.startTime === message.proposedStartTime,
@@ -766,6 +788,9 @@ export async function scheduleRoutes(app: FastifyInstance) {
 
       try {
         await prisma.$transaction([
+          prisma.requestSlot.deleteMany({
+            where: { requestId: item.id },
+          }),
           prisma.requestSlot.create({
             data: {
               requestId: item.id,
@@ -777,9 +802,6 @@ export async function scheduleRoutes(app: FastifyInstance) {
               status: 'CONFIRMED',
             },
           }),
-          prisma.requestSlot.deleteMany({
-            where: { requestId: item.id, status: 'PROPOSED' },
-          }),
           prisma.requestMessage.update({
             where: { id: message.id },
             data: { acceptedAt: new Date() },
@@ -788,7 +810,9 @@ export async function scheduleRoutes(app: FastifyInstance) {
             data: {
               requestId: item.id,
               author: 'MASTER',
-              text: 'Подтверждаю это время',
+              text: isReschedule
+                ? 'Подтверждаю перенос записи'
+                : 'Подтверждаю это время',
             },
           }),
           prisma.request.update({
@@ -807,8 +831,113 @@ export async function scheduleRoutes(app: FastifyInstance) {
       }
 
       notifyClient(item.id, {
-        title: 'Запись подтверждена',
+        title: isReschedule ? 'Запись перенесена' : 'Запись подтверждена',
         body: `${dateIso}, ${match.startTime}–${match.endTime}`,
+        url: `/sent/${item.publicToken}`,
+        tag: `confirmed-${item.id}`,
+      })
+
+      return findMasterRequest(item.id)
+    },
+  )
+
+  app.post<{ Params: { id: string } }>(
+    '/api/master/requests/:id/reschedule',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const parsed = rescheduleSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ message: parsed.error.issues[0]?.message ?? 'Проверьте данные' })
+      }
+
+      const input = parsed.data
+      const item = await prisma.request.findUnique({
+        where: { id: request.params.id },
+        select: {
+          id: true,
+          status: true,
+          publicToken: true,
+          service: { select: { durationMin: true } },
+          slots: {
+            where: { status: 'CONFIRMED' },
+            select: { id: true },
+          },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка отменена' })
+      }
+
+      if (item.status !== 'CONFIRMED' || item.slots.length === 0) {
+        return reply
+          .code(409)
+          .send({ message: 'Перенести можно только подтверждённую запись' })
+      }
+
+      if (input.date < todayIso()) {
+        return reply.code(400).send({ message: 'Дата уже прошла' })
+      }
+
+      const availability = await loadAvailability(
+        input.date,
+        item.service.durationMin,
+        item.id,
+      )
+      const match = availability.freeSlots.find(
+        (slot) => slot.startTime === input.startTime,
+      )
+
+      if (!match) {
+        return reply.code(409).send({
+          message: 'Это время уже занято. Выберите другой слот.',
+        })
+      }
+
+      try {
+        await prisma.$transaction([
+          prisma.requestSlot.deleteMany({
+            where: { requestId: item.id },
+          }),
+          prisma.requestSlot.create({
+            data: {
+              requestId: item.id,
+              date: dateFromIso(input.date),
+              startTime: match.startTime,
+              endTime: match.endTime,
+              startMin: timeToMinutes(match.startTime),
+              endMin: timeToMinutes(match.endTime),
+              status: 'CONFIRMED',
+            },
+          }),
+          prisma.requestMessage.create({
+            data: {
+              requestId: item.id,
+              author: 'MASTER',
+              text: `Переношу запись на ${input.date}, ${match.startTime}–${match.endTime}`,
+            },
+          }),
+        ])
+      } catch (error) {
+        if (isSlotConflictError(error)) {
+          return reply.code(409).send({
+            message: 'Это время уже занято. Выберите другой слот.',
+          })
+        }
+
+        throw error
+      }
+
+      notifyClient(item.id, {
+        title: 'Запись перенесена',
+        body: `${input.date}, ${match.startTime}–${match.endTime}`,
         url: `/sent/${item.publicToken}`,
         tag: `confirmed-${item.id}`,
       })

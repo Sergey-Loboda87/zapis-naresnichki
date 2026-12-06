@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../auth.js'
 import { prisma } from '../db.js'
+import { notifyClient } from '../lib/push.js'
 
 const loginSchema = z.object({
   password: z.string().min(1),
@@ -96,17 +97,59 @@ export async function masterRoutes(app: FastifyInstance) {
 
       const exists = await prisma.request.findUnique({
         where: { id: request.params.id },
-        select: { id: true },
+        select: {
+          id: true,
+          status: true,
+          publicToken: true,
+          clientName: true,
+          service: { select: { title: true } },
+        },
       })
 
       if (!exists) {
         return reply.code(404).send({ message: 'Заявка не найдена' })
       }
 
-      return prisma.$transaction(async (tx) => {
-        if (parsed.data.status !== 'SLOTS_PROPOSED') {
-          await tx.requestSlot.deleteMany({
-            where: { requestId: request.params.id, status: 'PROPOSED' },
+      if (
+        parsed.data.status === 'CONFIRMED' &&
+        exists.status !== 'CONFIRMED'
+      ) {
+        return reply.code(409).send({
+          message:
+            'Подтвердить запись можно через слоты или время клиента',
+        })
+      }
+
+      if (
+        exists.status === 'CONFIRMED' &&
+        parsed.data.status !== 'CONFIRMED' &&
+        parsed.data.status !== 'CANCELLED'
+      ) {
+        return reply.code(409).send({
+          message: 'Подтверждённую запись можно перенести или отменить',
+        })
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.requestSlot.deleteMany({
+          where:
+            parsed.data.status === 'SLOTS_PROPOSED'
+              ? { requestId: request.params.id, status: 'CONFIRMED' }
+              : parsed.data.status === 'CONFIRMED'
+                ? { requestId: request.params.id, status: 'PROPOSED' }
+                : { requestId: request.params.id },
+        })
+
+        if (
+          parsed.data.status === 'CANCELLED' &&
+          exists.status !== 'CANCELLED'
+        ) {
+          await tx.requestMessage.create({
+            data: {
+              requestId: request.params.id,
+              author: 'MASTER',
+              text: 'Мастер отменил заявку',
+            },
           })
         }
 
@@ -116,6 +159,20 @@ export async function masterRoutes(app: FastifyInstance) {
           select: { id: true, status: true, updatedAt: true },
         })
       })
+
+      if (
+        parsed.data.status === 'CANCELLED' &&
+        exists.status !== 'CANCELLED'
+      ) {
+        notifyClient(exists.id, {
+          title: 'Мастер отменил заявку',
+          body: exists.service.title,
+          url: `/sent/${exists.publicToken}`,
+          tag: `cancelled-${exists.id}`,
+        })
+      }
+
+      return updated
     },
   )
 }

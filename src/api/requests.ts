@@ -61,6 +61,14 @@ export async function confirmRequestSlot(token: string, slotId: string) {
   return data
 }
 
+export async function cancelRequest(token: string, reason?: string) {
+  const { data } = await api.post<RequestSummary>(
+    `/requests/${encodeURIComponent(token)}/cancel`,
+    { reason },
+  )
+  return data
+}
+
 export interface ClientMessageInput {
   text: string
   proposedDate?: string
