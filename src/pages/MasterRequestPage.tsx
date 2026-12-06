@@ -27,6 +27,7 @@ import {
   requestStatusBadgeClass,
   requestStatusLabels,
 } from '@/lib/requestStatus'
+import { addMinutesToTime } from '@/lib/slots'
 import { cn } from '@/lib/utils'
 import type { MasterRequestDetail, RequestMessage } from '@/types/request'
 import type { DayAvailability } from '@/types/schedule'
@@ -58,6 +59,7 @@ export function MasterRequestPage() {
   const [availabilityVersion, setAvailabilityVersion] = useState(0)
 
   const [selectedSlots, setSelectedSlots] = useState<SelectedSlot[]>([])
+  const [customTime, setCustomTime] = useState('10:00')
   const [proposing, setProposing] = useState(false)
   const [proposalError, setProposalError] = useState<string | null>(null)
 
@@ -185,6 +187,38 @@ export function MasterRequestPage() {
         (slot) => !(slot.date === date && slot.startTime === startTime),
       ),
     )
+  }
+
+  function addCustomSlot() {
+    if (!request) return
+
+    if (selectedSlots.length >= 4) {
+      setProposalError('Можно предложить не больше 4 вариантов')
+      return
+    }
+
+    if (selectedSlots.some(
+      (slot) => slot.date === selectedDate && slot.startTime === customTime,
+    )) {
+      setProposalError('Это время уже добавлено')
+      return
+    }
+
+    const endTime = addMinutesToTime(
+      customTime,
+      request.service.durationMin,
+    )
+
+    if (endTime >= '24:00' || endTime <= customTime) {
+      setProposalError('Услуга не помещается в этот день')
+      return
+    }
+
+    setSelectedSlots((slots) => [
+      ...slots,
+      { date: selectedDate, startTime: customTime, endTime },
+    ])
+    setProposalError(null)
   }
 
   async function handlePropose() {
@@ -400,25 +434,53 @@ export function MasterRequestPage() {
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">Перенести запись</h2>
             <p className="text-sm text-muted-foreground">
-              Выберите новый свободный слот. Текущая запись заменится
-              атомарно, клиент получит уведомление.
+              Выберите свободный слот или укажите точное время. Текущая
+              запись заменится атомарно, клиент получит уведомление.
             </p>
           </div>
 
-          <label className="block max-w-xs space-y-1.5 text-sm font-medium">
-            <span>Новый день</span>
-            <input
-              type="date"
-              value={selectedDate}
-              min={todayIso()}
-              onChange={(event) => {
-                setSelectedDate(event.target.value)
-                setRescheduleStart(null)
-                setRescheduleError(null)
-              }}
-              className={inputClass}
-            />
-          </label>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block w-44 space-y-1.5 text-sm font-medium">
+              <span>Новый день</span>
+              <input
+                type="date"
+                value={selectedDate}
+                min={todayIso()}
+                onChange={(event) => {
+                  setSelectedDate(event.target.value)
+                  setRescheduleStart(null)
+                  setRescheduleError(null)
+                }}
+                className={inputClass}
+              />
+            </label>
+
+            <label className="block w-36 space-y-1.5 text-sm font-medium">
+              <span>Точное время</span>
+              <input
+                type="time"
+                value={rescheduleStart ?? ''}
+                onChange={(event) => {
+                  setRescheduleStart(event.target.value || null)
+                  setRescheduleError(null)
+                }}
+                className={inputClass}
+              />
+            </label>
+
+            {rescheduleStart && (
+              <p className="pb-2 text-xs text-muted-foreground">
+                Окончание:{' '}
+                {formatTimeRange(
+                  rescheduleStart,
+                  addMinutesToTime(
+                    rescheduleStart,
+                    request.service.durationMin,
+                  ),
+                )}
+              </p>
+            )}
+          </div>
 
           {availabilityLoading && (
             <p className="text-sm text-muted-foreground">
@@ -546,8 +608,9 @@ export function MasterRequestPage() {
                 : 'Предложить слоты'}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Выберите от 1 до 4 свободных вариантов — можно на разных
-              днях. Стандартные старты: 09:00, 11:30, 14:30, 18:00.
+              Выберите 1–4 свободных варианта на любые дни. Можно взять
+              быстрый старт или указать точное время, когда мастер сможет
+              принять клиента.
               {proposedSlots.length > 0
                 ? ' Новое предложение заменит текущее.'
                 : ''}
@@ -567,6 +630,36 @@ export function MasterRequestPage() {
               className={inputClass}
             />
           </label>
+
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-3">
+            <label className="block w-36 space-y-1.5 text-sm font-medium">
+              <span>Точное время</span>
+              <input
+                type="time"
+                value={customTime}
+                onChange={(event) => {
+                  setCustomTime(event.target.value)
+                  setProposalError(null)
+                }}
+                className={inputClass}
+              />
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addCustomSlot}
+              disabled={selectedSlots.length >= 4}
+            >
+              Добавить время
+            </Button>
+            <p className="pb-2 text-xs text-muted-foreground">
+              Окончание:{' '}
+              {formatTimeRange(
+                customTime,
+                addMinutesToTime(customTime, request.service.durationMin),
+              )}
+            </p>
+          </div>
 
           {availabilityLoading && (
             <p className="text-sm text-muted-foreground">
