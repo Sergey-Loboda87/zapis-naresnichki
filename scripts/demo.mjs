@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
+const certPath = path.join(root, 'certs', 'local-cert.pem')
+const keyPath = path.join(root, 'certs', 'local-key.pem')
+const useHttps = existsSync(certPath) && existsSync(keyPath)
+const protocol = useHttps ? 'https' : 'http'
 
 const apps = [
   {
@@ -46,7 +51,11 @@ const children = apps.map((app) => {
       '--port',
       String(app.port),
     ],
-    { cwd: root, stdio: 'inherit' },
+    {
+      cwd: root,
+      stdio: 'inherit',
+      env: useHttps ? { ...process.env, HTTPS: '1' } : process.env,
+    },
   )
 
   child.on('exit', (code) => {
@@ -60,13 +69,18 @@ const children = apps.map((app) => {
 
 const lan = localAddress()
 
-console.log('\nДемонстрация запущена:')
+console.log(`\nДемонстрация запущена (${protocol.toUpperCase()}):`)
 for (const app of apps) {
   console.log(`  ${app.title}`)
-  console.log(`    локально: http://localhost:${app.port}${app.path}`)
+  console.log(`    локально: ${protocol}://localhost:${app.port}${app.path}`)
   if (lan) {
-    console.log(`    в сети:   http://${lan}:${app.port}${app.path}`)
+    console.log(`    в сети:   ${protocol}://${lan}:${app.port}${app.path}`)
   }
+}
+if (useHttps) {
+  console.log(
+    '\nДля телефонов установите корневой сертификат: certs/rootCA.cer',
+  )
 }
 console.log('\nAPI должен быть запущен отдельно: npm run dev:server')
 console.log('Остановить: Ctrl+C\n')
