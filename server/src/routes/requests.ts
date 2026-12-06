@@ -86,6 +86,7 @@ function findPublicRequest(token: string) {
           startTime: true,
           endTime: true,
           status: true,
+          createdAt: true,
         },
       },
       messages: {
@@ -107,6 +108,10 @@ function findPublicRequest(token: string) {
 
 const confirmSlotSchema = z.object({
   slotId: z.string().min(1),
+})
+
+const cancelRequestSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
 })
 
 export async function requestsRoutes(app: FastifyInstance) {
@@ -177,6 +182,75 @@ export async function requestsRoutes(app: FastifyInstance) {
       }
 
       return item
+    },
+  )
+
+  app.post<{ Params: { token: string } }>(
+    '/api/requests/:token/cancel',
+    async (request, reply) => {
+      const parsed = cancelRequestSchema.safeParse(request.body ?? {})
+
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ message: parsed.error.issues[0]?.message ?? 'Проверьте данные' })
+      }
+
+      const item = await prisma.request.findUnique({
+        where: { publicToken: request.params.token },
+        select: {
+          id: true,
+          status: true,
+          clientName: true,
+          service: { select: { title: true } },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка уже отменена' })
+      }
+
+      const reason = parsed.data.reason
+
+      await prisma.$transaction([
+        prisma.requestSlot.deleteMany({ where: { requestId: item.id } }),
+        prisma.requestMessage.create({
+          data: {
+            requestId: item.id,
+            author: 'CLIENT',
+            text: reason
+              ? `Клиент отменил заявку: ${reason}`
+              : 'Клиент отменил заявку',
+          },
+        }),
+        prisma.request.update({
+          where: { id: item.id },
+          data: { status: 'CANCELLED' },
+        }),
+      ])
+
+      notifyMaster(
+        {
+          title: 'Клиент отменил заявку',
+          body: `${item.clientName} · ${item.service.title}`,
+          url: `/master/requests/${item.id}`,
+          tag: `cancelled-${item.id}`,
+        },
+        [
+          'Клиент отменил заявку',
+          item.clientName,
+          item.service.title,
+          reason ? `Причина: ${reason}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      )
+
+      return findPublicRequest(request.params.token)
     },
   )
 
@@ -343,9 +417,8 @@ export async function requestsRoutes(app: FastifyInstance) {
         return reply.code(409).send({ message: 'Заявка отменена' })
       }
 
-      if (input.proposedStartTime && item.status === 'CONFIRMED') {
-        return reply.code(409).send({ message: 'Запись уже подтверждена' })
-      }
+      const isRescheduleRequest =
+        Boolean(input.proposedStartTime) && item.status === 'CONFIRMED'
 
       let proposedEndTime: string | null = null
 
@@ -376,7 +449,7 @@ export async function requestsRoutes(app: FastifyInstance) {
           },
         })
 
-        if (input.proposedStartTime) {
+        if (input.proposedStartTime && item.status !== 'CONFIRMED') {
           await tx.request.update({
             where: { id: item.id },
             data: { status: 'IN_PROGRESS' },
@@ -388,19 +461,21 @@ export async function requestsRoutes(app: FastifyInstance) {
         ? `\nПредлагает: ${input.proposedDate} ${input.proposedStartTime}–${proposedEndTime}`
         : ''
 
+      const notificationTitle = isRescheduleRequest
+        ? 'Клиент просит перенести запись'
+        : input.proposedStartTime
+          ? 'Клиент предлагает время'
+          : 'Сообщение от клиента'
+
       notifyMaster(
         {
-          title: input.proposedStartTime
-            ? 'Клиент предлагает время'
-            : 'Сообщение от клиента',
+          title: notificationTitle,
           body: `${item.clientName}: ${input.text}`,
           url: `/master/requests/${item.id}`,
           tag: `message-${item.id}`,
         },
         [
-          input.proposedStartTime
-            ? 'Клиент предлагает время'
-            : 'Сообщение от клиента',
+          notificationTitle,
           item.clientName,
           item.service.title,
           `${input.text}${proposalText}`,
