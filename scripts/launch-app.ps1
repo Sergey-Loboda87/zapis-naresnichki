@@ -9,6 +9,15 @@ $root = Split-Path -Parent $PSScriptRoot
 $localDir = Join-Path $env:LOCALAPPDATA 'FoxLashes'
 New-Item -ItemType Directory -Force -Path $localDir | Out-Null
 
+$useHttps =
+  (Test-Path (Join-Path $root 'certs\local-cert.pem')) -and
+  (Test-Path (Join-Path $root 'certs\local-key.pem'))
+$protocol = if ($useHttps) { 'https' } else { 'http' }
+
+if ($useHttps) {
+  $env:HTTPS = '1'
+}
+
 function Test-Port([int]$Port) {
   $client = New-Object System.Net.Sockets.TcpClient
 
@@ -85,8 +94,8 @@ if (-not (Test-Path $chrome)) {
 }
 
 $apps = @(
-  @{ Name = 'client'; Url = 'http://localhost:4173/'; Profile = 'client-profile' },
-  @{ Name = 'master'; Url = 'http://localhost:4174/master'; Profile = 'master-profile' }
+  @{ Name = 'client'; Url = "${protocol}://localhost:4173/"; Profile = 'client-profile' },
+  @{ Name = 'master'; Url = "${protocol}://localhost:4174/master"; Profile = 'master-profile' }
 )
 
 $selected = if ($App -eq 'all') {
