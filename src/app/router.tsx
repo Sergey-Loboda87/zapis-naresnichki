@@ -12,26 +12,6 @@ const CatalogPage = lazy(() =>
     default: module.CatalogPage,
   })),
 )
-const MasterDashboardPage = lazy(() =>
-  import('@/pages/MasterDashboardPage').then((module) => ({
-    default: module.MasterDashboardPage,
-  })),
-)
-const MasterLoginPage = lazy(() =>
-  import('@/pages/MasterLoginPage').then((module) => ({
-    default: module.MasterLoginPage,
-  })),
-)
-const MasterRequestPage = lazy(() =>
-  import('@/pages/MasterRequestPage').then((module) => ({
-    default: module.MasterRequestPage,
-  })),
-)
-const MasterSchedulePage = lazy(() =>
-  import('@/pages/MasterSchedulePage').then((module) => ({
-    default: module.MasterSchedulePage,
-  })),
-)
 const MyRequestsPage = lazy(() =>
   import('@/pages/MyRequestsPage').then((module) => ({
     default: module.MyRequestsPage,
@@ -63,10 +43,6 @@ export const router = createBrowserRouter([
       { path: 'booking/:slug', element: <BookingPage /> },
       { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
-      { path: 'master/login', element: <MasterLoginPage /> },
-      { path: 'master', element: <MasterDashboardPage /> },
-      { path: 'master/requests/:id', element: <MasterRequestPage /> },
-      { path: 'master/schedule', element: <MasterSchedulePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
