@@ -202,11 +202,17 @@ export function MasterDashboardPage() {
                 }
                 className="h-9 rounded-lg border bg-background px-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
               >
-                {requestStatusList.map((status) => (
-                  <option key={status} value={status}>
-                    {requestStatusLabels[status]}
-                  </option>
-                ))}
+                {requestStatusList
+                  .filter((status) =>
+                    request.status === 'CONFIRMED'
+                      ? status === 'CONFIRMED' || status === 'CANCELLED'
+                      : status !== 'CONFIRMED',
+                  )
+                  .map((status) => (
+                    <option key={status} value={status}>
+                      {requestStatusLabels[status]}
+                    </option>
+                  ))}
               </select>
               {updatingId === request.id && (
                 <span className="text-xs text-muted-foreground">

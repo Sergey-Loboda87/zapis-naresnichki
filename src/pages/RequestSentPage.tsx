@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '@/api/client'
 import {
+  cancelRequest,
   confirmRequestSlot,
   fetchRequestByToken,
   sendClientMessage,
@@ -40,6 +41,20 @@ export function RequestSentPage() {
 
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
+
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
+
+  const [rescheduleOpen, setRescheduleOpen] = useState(false)
+  const [rescheduleDate, setRescheduleDate] = useState(todayIso())
+  const [rescheduleTime, setRescheduleTime] = useState(
+    STANDARD_SLOT_STARTS[0],
+  )
+  const [rescheduleText, setRescheduleText] = useState('')
+  const [rescheduling, setRescheduling] = useState(false)
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!token) {
@@ -139,11 +154,91 @@ export function RequestSentPage() {
     }
   }
 
+  function openReschedule(slot: RequestSlot) {
+    const slotDate = isoDateOnly(slot.date)
+
+    setRescheduleOpen(true)
+    setRescheduleDate(slotDate >= todayIso() ? slotDate : todayIso())
+    setRescheduleTime(
+      STANDARD_SLOT_STARTS.includes(slot.startTime)
+        ? slot.startTime
+        : STANDARD_SLOT_STARTS[0],
+    )
+    setRescheduleText('')
+    setRescheduleError(null)
+  }
+
+  async function handleCancel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!token) return
+
+    setCancelling(true)
+    setCancelError(null)
+
+    try {
+      const updated = await cancelRequest(
+        token,
+        cancelReason.trim() || undefined,
+      )
+      setRequest(updated)
+      setCancelOpen(false)
+      setCancelReason('')
+    } catch (reason) {
+      setCancelError(getErrorMessage(reason))
+      void load()
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  async function handleReschedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!token) return
+
+    setRescheduling(true)
+    setRescheduleError(null)
+
+    try {
+      const reason = rescheduleText.trim()
+      const updated = await sendClientMessage(token, {
+        text: reason
+          ? `Прошу перенести запись. ${reason}`
+          : 'Прошу перенести запись',
+        proposedDate: rescheduleDate,
+        proposedStartTime: rescheduleTime,
+      })
+
+      setRequest(updated)
+      setRescheduleOpen(false)
+      setRescheduleText('')
+    } catch (reason) {
+      setRescheduleError(getErrorMessage(reason))
+      void load()
+    } finally {
+      setRescheduling(false)
+    }
+  }
+
   const proposedSlots =
     request?.slots.filter((slot) => slot.status === 'PROPOSED') ?? []
   const confirmedSlot = request?.slots.find(
     (slot) => slot.status === 'CONFIRMED',
   )
+  const pendingReschedule =
+    request?.status === 'CONFIRMED' && confirmedSlot
+      ? request.messages
+          .filter(
+            (message) =>
+              message.author === 'CLIENT' &&
+              message.proposedDate &&
+              message.proposedStartTime &&
+              !message.acceptedAt &&
+              new Date(message.createdAt) > new Date(confirmedSlot.createdAt),
+          )
+          .at(-1)
+      : undefined
 
   return (
     <section className="mx-auto max-w-2xl space-y-6">
@@ -152,11 +247,14 @@ export function RequestSentPage() {
           Заявка
         </p>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Заявка отправлена
+          {request?.status === 'CANCELLED'
+            ? 'Заявка отменена'
+            : 'Заявка отправлена'}
         </h1>
         <p className="text-muted-foreground">
-          Мастер предложит свободные слоты или ответит в переписке.
-          Уведомление появится в приложении.
+          {request?.status === 'CANCELLED'
+            ? 'Запись закрыта. Если нужно, создайте новую заявку в каталоге.'
+            : 'Мастер предложит свободные слоты или ответит в переписке. Уведомление появится в приложении.'}
         </p>
       </div>
 
@@ -201,6 +299,103 @@ export function RequestSentPage() {
           <p className="text-muted-foreground">
             {formatTimeRange(confirmedSlot.startTime, confirmedSlot.endTime)}
           </p>
+        </div>
+      )}
+
+      {confirmedSlot && request?.status === 'CONFIRMED' && (
+        <div className="space-y-4 rounded-2xl border bg-card p-6">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Перенос записи</h2>
+            <p className="text-sm text-muted-foreground">
+              Выберите новое время — мастер подтвердит перенос, и текущая
+              запись сохранится до этого момента.
+            </p>
+          </div>
+
+          {pendingReschedule && (
+            <p className="rounded-xl bg-accent/40 p-3 text-sm">
+              Запрос на перенос отправлен:{' '}
+              {formatDate(pendingReschedule.proposedDate as string)},{' '}
+              {formatTimeRange(
+                pendingReschedule.proposedStartTime as string,
+                pendingReschedule.proposedEndTime as string,
+              )}. Ждём подтверждения мастера.
+            </p>
+          )}
+
+          {rescheduleOpen ? (
+            <form onSubmit={handleReschedule} className="space-y-4">
+              <label className="space-y-1.5 text-sm font-medium">
+                <span>Комментарий (необязательно)</span>
+                <textarea
+                  value={rescheduleText}
+                  onChange={(event) => setRescheduleText(event.target.value)}
+                  rows={2}
+                  maxLength={1000}
+                  placeholder="Например: планы изменились, удобнее на день позже"
+                  className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>Новая дата</span>
+                  <input
+                    type="date"
+                    value={rescheduleDate}
+                    min={todayIso()}
+                    onChange={(event) =>
+                      setRescheduleDate(event.target.value)
+                    }
+                    className={inputClass}
+                  />
+                </label>
+
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>Новое время</span>
+                  <select
+                    value={rescheduleTime}
+                    onChange={(event) =>
+                      setRescheduleTime(event.target.value)
+                    }
+                    className={inputClass}
+                  >
+                    {STANDARD_SLOT_STARTS.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {rescheduleError && (
+                <p className="text-sm text-destructive">{rescheduleError}</p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={rescheduling}>
+                  {rescheduling ? 'Отправляем…' : 'Отправить запрос'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setRescheduleOpen(false)}
+                >
+                  Отмена
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => openReschedule(confirmedSlot)}
+            >
+              {pendingReschedule
+                ? 'Предложить другое время'
+                : 'Перенести запись'}
+            </Button>
+          )}
         </div>
       )}
 
@@ -345,10 +540,69 @@ export function RequestSentPage() {
         />
       )}
 
-      {token &&
-        request &&
-        request.status !== 'CONFIRMED' &&
-        request.status !== 'CANCELLED' && <RequestPushCard token={token} />}
+      {request && request.status !== 'CANCELLED' && (
+        <div className="space-y-3 rounded-2xl border border-destructive/25 bg-card p-6">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Отмена заявки</h2>
+            <p className="text-sm text-muted-foreground">
+              {confirmedSlot
+                ? 'Подтверждённая запись освободится, мастер получит уведомление.'
+                : 'Мастер получит уведомление, заявка закроется.'}
+            </p>
+          </div>
+
+          {cancelOpen ? (
+            <form onSubmit={handleCancel} className="space-y-4">
+              <label className="space-y-1.5 text-sm font-medium">
+                <span>Причина (необязательно)</span>
+                <textarea
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Например: изменились планы"
+                  className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                />
+              </label>
+
+              {cancelError && (
+                <p className="text-sm text-destructive">{cancelError}</p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={cancelling}
+                >
+                  {cancelling ? 'Отменяем…' : 'Подтвердить отмену'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setCancelOpen(false)}
+                >
+                  Оставить заявку
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCancelOpen(true)
+                setCancelError(null)
+              }}
+            >
+              Отменить заявку
+            </Button>
+          )}
+        </div>
+      )}
+
+      {token && request && request.status !== 'CANCELLED' && (
+        <RequestPushCard token={token} />
+      )}
 
       <div className="flex flex-wrap gap-3">
         <Button asChild variant="outline">
