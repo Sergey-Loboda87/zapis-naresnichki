@@ -5,6 +5,7 @@ import { prisma } from '../db.js'
 import {
   computeFreeSlots,
   DEFAULT_DAY_SCHEDULE,
+  findAvailableSlot,
   timeToMinutes,
 } from '../lib/availability.js'
 import { isSlotConflictError } from '../lib/conflicts.js'
@@ -164,6 +165,7 @@ async function loadAvailability(
   return {
     ...data,
     schedule,
+    blocked,
     freeSlots: computeFreeSlots(schedule, blocked, durationMin),
   }
 }
@@ -615,13 +617,24 @@ export async function scheduleRoutes(app: FastifyInstance) {
           )
         }
 
-        const match = availabilityByDate
-          .get(slot.date)
-          ?.freeSlots.find((free) => free.startTime === slot.startTime)
+        const availability = availabilityByDate.get(slot.date)
+        const match =
+          availability?.freeSlots.find(
+            (free) => free.startTime === slot.startTime,
+          ) ??
+          (availability
+            ? findAvailableSlot(
+                availability.schedule,
+                availability.blocked,
+                item.service.durationMin,
+                slot.startTime,
+              )
+            : null)
 
         if (!match) {
           return reply.code(400).send({
-            message: 'Выбранное время уже недоступно — обновите список',
+            message:
+              'Это время недоступно: проверьте рабочий день, перерыв и занятые записи',
           })
         }
 
@@ -776,9 +789,16 @@ export async function scheduleRoutes(app: FastifyInstance) {
         item.service.durationMin,
         item.id,
       )
-      const match = availability.freeSlots.find(
-        (slot) => slot.startTime === message.proposedStartTime,
-      )
+      const match =
+        availability.freeSlots.find(
+          (slot) => slot.startTime === message.proposedStartTime,
+        ) ??
+        findAvailableSlot(
+          availability.schedule,
+          availability.blocked,
+          item.service.durationMin,
+          message.proposedStartTime as string,
+        )
 
       if (!match) {
         return reply.code(409).send({
@@ -891,9 +911,16 @@ export async function scheduleRoutes(app: FastifyInstance) {
         item.service.durationMin,
         item.id,
       )
-      const match = availability.freeSlots.find(
-        (slot) => slot.startTime === input.startTime,
-      )
+      const match =
+        availability.freeSlots.find(
+          (slot) => slot.startTime === input.startTime,
+        ) ??
+        findAvailableSlot(
+          availability.schedule,
+          availability.blocked,
+          item.service.durationMin,
+          input.startTime,
+        )
 
       if (!match) {
         return reply.code(409).send({

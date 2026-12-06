@@ -76,12 +76,8 @@ function subtractIntervals(
     .sort((a, b) => a.start - b.start)
 }
 
-export function computeFreeSlots(
-  schedule: DaySchedule,
-  blocked: TimeRange[],
-  durationMin: number,
-): TimeRange[] {
-  if (schedule.isClosed || durationMin <= 0) return []
+function freeIntervals(schedule: DaySchedule, blocked: TimeRange[]) {
+  if (schedule.isClosed) return []
 
   const workStart = timeToMinutes(schedule.startTime)
   const workEnd = timeToMinutes(schedule.endTime)
@@ -100,21 +96,46 @@ export function computeFreeSlots(
     })
   }
 
-  const freeIntervals = subtractIntervals(
-    { start: workStart, end: workEnd },
-    blocks,
-  )
+  return subtractIntervals({ start: workStart, end: workEnd }, blocks)
+}
+
+export function computeFreeSlots(
+  schedule: DaySchedule,
+  blocked: TimeRange[],
+  durationMin: number,
+): TimeRange[] {
+  if (schedule.isClosed || durationMin <= 0) return []
+
+  const intervals = freeIntervals(schedule, blocked)
 
   return STANDARD_SLOT_STARTS.flatMap((startTime) => {
     const start = timeToMinutes(startTime)
     const end = start + durationMin
 
-    if (start < workStart || end > workEnd) return []
-
-    const fits = freeIntervals.some(
+    const fits = intervals.some(
       (interval) => start >= interval.start && end <= interval.end,
     )
 
     return fits ? [{ startTime, endTime: minutesToTime(end) }] : []
   })
+}
+
+export function findAvailableSlot(
+  schedule: DaySchedule,
+  blocked: TimeRange[],
+  durationMin: number,
+  startTime: string,
+): TimeRange | null {
+  if (schedule.isClosed || durationMin <= 0 || !isTime(startTime)) {
+    return null
+  }
+
+  const start = timeToMinutes(startTime)
+  const end = start + durationMin
+
+  const fits = freeIntervals(schedule, blocked).some(
+    (interval) => start >= interval.start && end <= interval.end,
+  )
+
+  return fits ? { startTime, endTime: minutesToTime(end) } : null
 }

@@ -419,7 +419,8 @@ export function MasterSchedulePage() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Старты для предложения: 09:00, 11:30, 14:30, 18:00
+          Быстрые старты: 09:00, 11:30, 14:30, 18:00. В заявке можно
+          указать и точное время.
         </p>
 
         {loadingDay && (
