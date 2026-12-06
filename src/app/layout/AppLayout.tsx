@@ -41,9 +41,6 @@ export function AppLayout() {
             <NavLink to="/requests" className={navLinkClass}>
               Заявки
             </NavLink>
-            <NavLink to="/master" className={navLinkClass}>
-              Мастер
-            </NavLink>
             <Button
               variant="ghost"
               size="icon"

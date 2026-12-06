@@ -1,0 +1,44 @@
+import { lazy } from 'react'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { MasterLayout } from '@/app/layout/MasterLayout'
+
+const MasterDashboardPage = lazy(() =>
+  import('@/pages/MasterDashboardPage').then((module) => ({
+    default: module.MasterDashboardPage,
+  })),
+)
+const MasterLoginPage = lazy(() =>
+  import('@/pages/MasterLoginPage').then((module) => ({
+    default: module.MasterLoginPage,
+  })),
+)
+const MasterRequestPage = lazy(() =>
+  import('@/pages/MasterRequestPage').then((module) => ({
+    default: module.MasterRequestPage,
+  })),
+)
+const MasterSchedulePage = lazy(() =>
+  import('@/pages/MasterSchedulePage').then((module) => ({
+    default: module.MasterSchedulePage,
+  })),
+)
+const NotFoundPage = lazy(() =>
+  import('@/pages/NotFoundPage').then((module) => ({
+    default: module.NotFoundPage,
+  })),
+)
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <MasterLayout />,
+    children: [
+      { index: true, element: <Navigate to="/master" replace /> },
+      { path: 'master/login', element: <MasterLoginPage /> },
+      { path: 'master', element: <MasterDashboardPage /> },
+      { path: 'master/requests/:id', element: <MasterRequestPage /> },
+      { path: 'master/schedule', element: <MasterSchedulePage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+])
