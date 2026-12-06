@@ -1,6 +1,7 @@
 # ЗаписьНареснички
 
-PWA для записи на наращивание ресниц: каталог услуг, заявка, предложение свободных слотов, панель мастера.
+Два PWA для записи на наращивание ресниц: клиентское приложение с каталогом
+и заявками и отдельное приложение мастера с панелью заявок и календарём.
 
 ## Стек
 
@@ -23,11 +24,24 @@ PWA для записи на наращивание ресниц: каталог
 
 ```bash
 npm install
-npm run dev          # фронтенд: http://localhost:5173
+npm run dev          # клиент: http://localhost:5173
+npm run dev:master   # мастер: http://localhost:5174/master
 npm run dev:server   # API: http://localhost:3001/api/services
 ```
 
-В dev-режиме Vite проксирует `/api` на `http://localhost:3001`.
+В dev-режиме оба приложения проксируют `/api` на `http://localhost:3001`.
+
+Сборка создаёт два независимых приложения:
+
+```bash
+npm run build         # dist/ (клиент) и dist-master/ (мастер)
+npm run build:client  # только клиент
+npm run build:master  # только мастер
+```
+
+У приложений разные манифесты, имена и точки запуска (`/` и `/master`),
+поэтому их можно установить как две отдельные PWA. Бандлы тоже раздельные:
+мастерская сборка не содержит страниц каталога и заявок клиента.
 
 ## PWA и офлайн
 
@@ -35,10 +49,14 @@ npm run dev:server   # API: http://localhost:3001/api/services
 
 ```bash
 npm run build
-npm run preview      # http://localhost:4173
+npm run preview         # клиент: http://localhost:4173
+npm run preview:master  # мастер: http://localhost:4174/master
 ```
 
-`vite-plugin-pwa` генерирует манифест и service worker. Кэшируются оболочка
+`vite-plugin-pwa` генерирует отдельные манифесты и service worker для каждого
+приложения. Клиентское приложение называется «FOX_LASHES», мастерское —
+«FOX Мастер»; у них разные `id`, `start_url` и наборы экранов.
+Кэшируются оболочка
 приложения, каталог услуг (`NetworkFirst`), фотографии услуг и шрифты.
 Без сети каталог и форма записи открываются из кэша, заявка сохраняется
 в `localStorage` и отправляется автоматически, когда сеть появляется.
@@ -54,7 +72,9 @@ npm run preview      # http://localhost:4173
 
 ```bash
 npm run demo:prepare   # создать демо-день и заявку, напечатать дату и ссылки
-npm run demo           # собрать и запустить preview на http://localhost:4173
+npm run demo           # собрать и запустить оба приложения
+# клиент: http://localhost:4173
+# мастер: http://localhost:4174/master
 # ... показ ...
 npm run demo:clean     # удалить только демонстрационные данные
 ```
@@ -117,17 +137,25 @@ npm run db:seed
 ## Структура
 
 ```
+index.html    вход клиентского приложения
 src/
-  app/        роутер, layout, Zustand-стор
+  main.tsx    клиентский entry
+  main-master.tsx  мастерский entry
+  app/        два роутера и layout, Zustand-стор
   api/        HTTP-клиент и обработка ошибок
   components/ общие компоненты и shadcn/ui
   lib/        утилиты
-  pages/      экраны приложения
-  features/   бизнес-модули (добавляются по мере разработки)
+  pages/      экраны клиента и мастера
+  features/   бизнес-модули
+scripts/      запуск демонстрации (два preview-сервера)
 server/       Fastify + Prisma (PostgreSQL)
 docs/         архитектура, API, схема БД, демонстрация
 public/icons/ PWA-иконки 192/512 и maskable
 ```
+
+Сборки: `dist/` — клиент, `dist-master/` — мастер. У мастерского приложения
+свой `index.html` (получается из общего шаблона при сборке) и свой service
+worker.
 
 ## Переменные окружения
 
@@ -136,6 +164,10 @@ public/icons/ PWA-иконки 192/512 и maskable
   `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` (см. `server/.env.example`).
 
 ## Текущий статус
+
+Клиент и мастер разнесены в два отдельных PWA с общим API и базой:
+клиентское приложение не содержит панели мастера, мастерское — каталога
+и клиентских экранов.
 
 Работают каталог, карточка услуги, форма заявки, экран «Заявка отправлена»,
 история заявок клиента, панель мастера, календарь занятости, предложение

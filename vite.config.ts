@@ -1,113 +1,161 @@
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig, type Plugin } from 'vite'
+import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa'
 
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/*.png'],
-      manifest: {
-        name: 'FOX_LASHES — запись на наращивание ресниц',
-        short_name: 'FOX_LASHES',
-        description:
-          'Каталог услуг, свободные слоты и запись на наращивание ресниц онлайн.',
-        lang: 'ru',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        orientation: 'portrait',
-        background_color: '#f9f5ef',
-        theme_color: '#8a5a34',
-        icons: [
-          {
-            src: '/icons/pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: '/icons/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-          },
-          {
-            src: '/icons/maskable-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
-      workbox: {
-        importScripts: ['push-sw.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,ico,woff2}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
-        cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            urlPattern: /\/api\/services(?:\/[^/]*)?$/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-services',
-              networkTimeoutSeconds: 3,
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 7 * 24 * 60 * 60,
-              },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: /\/images\/.*\.(?:png|jpe?g|webp|svg)$/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'service-images',
-              expiration: {
-                maxEntries: 80,
-                maxAgeSeconds: 30 * 24 * 60 * 60,
-              },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 365 * 24 * 60 * 60,
-              },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
-      },
-    }),
+const clientManifest: Partial<ManifestOptions> = {
+  id: '/',
+  name: 'FOX_LASHES — запись на наращивание ресниц',
+  short_name: 'FOX_LASHES',
+  description:
+    'Каталог услуг, свободные слоты и запись на наращивание ресниц онлайн.',
+  lang: 'ru',
+  start_url: '/',
+  scope: '/',
+  display: 'standalone',
+  orientation: 'portrait',
+  background_color: '#f9f5ef',
+  theme_color: '#8a5a34',
+  icons: [
+    {
+      src: '/icons/pwa-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+    },
+    {
+      src: '/icons/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+    },
+    {
+      src: '/icons/maskable-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
   ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+}
+
+const masterManifest: Partial<ManifestOptions> = {
+  ...clientManifest,
+  id: '/master',
+  name: 'FOX_LASHES — панель мастера',
+  short_name: 'FOX Мастер',
+  description: 'Заявки, переписка, календарь занятости и свободные слоты.',
+  start_url: '/master',
+}
+
+function masterApp(): Plugin {
+  return {
+    name: 'foxlashes-master-app',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html
+          .replace(
+            '<title>FOX_LASHES — запись на наращивание ресниц</title>',
+            '<title>FOX_LASHES — панель мастера</title>',
+          )
+          .replace('content="FOX_LASHES"', 'content="FOX Мастер"')
+          .replace(
+            'content="Запись на наращивание ресниц: каталог услуг, свободные окна и заявка онлайн."',
+            'content="Панель мастера: заявки, переписка, календарь занятости и свободные слоты."',
+          )
+          .replace('/src/main.tsx', '/src/main-master.tsx')
+      },
     },
-  },
-  server: {
-    proxy: {
-      '/api': 'http://localhost:3001',
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const isMaster = mode === 'master'
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      isMaster ? masterApp() : null,
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['favicon.svg', 'icons/*.png'],
+        manifest: isMaster ? masterManifest : clientManifest,
+        workbox: {
+          importScripts: ['push-sw.js'],
+          globPatterns: [
+            '**/*.{js,css,html,svg,png,jpg,jpeg,webp,ico,woff2}',
+          ],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
+          cleanupOutdatedCaches: true,
+          runtimeCaching: isMaster
+            ? []
+            : [
+                {
+                  urlPattern: /\/api\/services(?:\/[^/]*)?$/,
+                  handler: 'NetworkFirst',
+                  options: {
+                    cacheName: 'api-services',
+                    networkTimeoutSeconds: 3,
+                    expiration: {
+                      maxEntries: 20,
+                      maxAgeSeconds: 7 * 24 * 60 * 60,
+                    },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+                {
+                  urlPattern: /\/images\/.*\.(?:png|jpe?g|webp|svg)$/i,
+                  handler: 'CacheFirst',
+                  options: {
+                    cacheName: 'service-images',
+                    expiration: {
+                      maxEntries: 80,
+                      maxAgeSeconds: 30 * 24 * 60 * 60,
+                    },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+                {
+                  urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+                  handler: 'StaleWhileRevalidate',
+                  options: { cacheName: 'google-fonts-stylesheets' },
+                },
+                {
+                  urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+                  handler: 'CacheFirst',
+                  options: {
+                    cacheName: 'google-fonts-webfonts',
+                    expiration: {
+                      maxEntries: 20,
+                      maxAgeSeconds: 365 * 24 * 60 * 60,
+                    },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+              ],
+        },
+      }),
+    ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
     },
-  },
-  preview: {
-    proxy: {
-      '/api': 'http://localhost:3001',
+    build: {
+      outDir: isMaster ? 'dist-master' : 'dist',
     },
-  },
+    server: {
+      port: isMaster ? 5174 : 5173,
+      proxy: {
+        '/api': 'http://localhost:3001',
+      },
+    },
+    preview: {
+      port: isMaster ? 4174 : 4173,
+      proxy: {
+        '/api': 'http://localhost:3001',
+      },
+    },
+  }
 })

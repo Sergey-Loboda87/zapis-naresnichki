@@ -6,10 +6,10 @@ export function NotFoundPage() {
   return (
     <PagePlaceholder
       title="Страница не найдена"
-      description="Проверьте адрес или вернитесь в каталог услуг."
+      description="Проверьте адрес или вернитесь на главную страницу."
     >
       <Button asChild>
-        <Link to="/">В каталог</Link>
+        <Link to="/">На главную</Link>
       </Button>
     </PagePlaceholder>
   )
