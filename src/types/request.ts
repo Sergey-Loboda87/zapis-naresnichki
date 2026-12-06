@@ -21,6 +21,7 @@ export interface RequestSlot {
   startTime: string
   endTime: string
   status: RequestSlotStatus
+  createdAt: string
 }
 
 export type MessageAuthor = 'CLIENT' | 'MASTER'

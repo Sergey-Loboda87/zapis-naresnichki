@@ -99,3 +99,14 @@ export async function acceptClientTime(requestId: string, messageId: string) {
   )
   return data
 }
+
+export async function rescheduleMasterRequest(
+  requestId: string,
+  input: { date: string; startTime: string },
+) {
+  const { data } = await api.post<MasterRequestDetail>(
+    `/master/requests/${encodeURIComponent(requestId)}/reschedule`,
+    input,
+  )
+  return data
+}

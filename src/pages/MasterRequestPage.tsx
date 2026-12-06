@@ -10,6 +10,7 @@ import {
   fetchFreeSlots,
   fetchMasterRequest,
   proposeRequestSlots,
+  rescheduleMasterRequest,
   sendMasterMessage,
 } from '@/api/schedule'
 import { Button } from '@/components/ui/button'
@@ -67,6 +68,10 @@ export function MasterRequestPage() {
   )
   const [acceptError, setAcceptError] = useState<string | null>(null)
 
+  const [rescheduleStart, setRescheduleStart] = useState<string | null>(null)
+  const [rescheduling, setRescheduling] = useState(false)
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null)
+
   const redirectToLogin = useCallback(() => {
     clearMasterToken()
     navigate('/master/login', { replace: true })
@@ -82,10 +87,16 @@ export function MasterRequestPage() {
       const data = await fetchMasterRequest(id)
       setRequest(data)
 
-      const desired = isoDateOnly(data.desiredDate)
+      const confirmed = data.slots.find(
+        (slot) => slot.status === 'CONFIRMED',
+      )
+      const initialDate = confirmed
+        ? isoDateOnly(confirmed.date)
+        : isoDateOnly(data.desiredDate)
       const today = todayIso()
-      setSelectedDate(desired >= today ? desired : today)
+      setSelectedDate(initialDate >= today ? initialDate : today)
       setSelectedSlots([])
+      setRescheduleStart(null)
     } catch (reason) {
       if (isUnauthorized(reason)) {
         redirectToLogin()
@@ -232,7 +243,19 @@ export function MasterRequestPage() {
     setAcceptError(null)
 
     try {
-      setRequest(await acceptClientTime(request.id, message.id))
+      const updated = await acceptClientTime(request.id, message.id)
+      setRequest(updated)
+
+      const confirmed = updated.slots.find(
+        (slot) => slot.status === 'CONFIRMED',
+      )
+      if (confirmed) {
+        const confirmedDate = isoDateOnly(confirmed.date)
+        setSelectedDate(
+          confirmedDate >= todayIso() ? confirmedDate : todayIso(),
+        )
+      }
+
       setAvailabilityVersion((version) => version + 1)
     } catch (reason) {
       if (isUnauthorized(reason)) {
@@ -242,6 +265,32 @@ export function MasterRequestPage() {
       setAcceptError(getErrorMessage(reason))
     } finally {
       setAcceptingMessageId(null)
+    }
+  }
+
+  async function handleReschedule() {
+    if (!request || !rescheduleStart) return
+
+    setRescheduling(true)
+    setRescheduleError(null)
+
+    try {
+      const updated = await rescheduleMasterRequest(request.id, {
+        date: selectedDate,
+        startTime: rescheduleStart,
+      })
+      setRequest(updated)
+      setRescheduleStart(null)
+      setAvailabilityVersion((version) => version + 1)
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        return
+      }
+      setRescheduleError(getErrorMessage(reason))
+      setAvailabilityVersion((version) => version + 1)
+    } finally {
+      setRescheduling(false)
     }
   }
 
@@ -343,6 +392,112 @@ export function MasterRequestPage() {
             {formatDate(confirmedSlot.date)} ·{' '}
             {formatTimeRange(confirmedSlot.startTime, confirmedSlot.endTime)}
           </p>
+        </div>
+      )}
+
+      {request.status === 'CONFIRMED' && confirmedSlot && (
+        <div className="space-y-4 rounded-2xl border bg-card p-5">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Перенести запись</h2>
+            <p className="text-sm text-muted-foreground">
+              Выберите новый свободный слот. Текущая запись заменится
+              атомарно, клиент получит уведомление.
+            </p>
+          </div>
+
+          <label className="block max-w-xs space-y-1.5 text-sm font-medium">
+            <span>Новый день</span>
+            <input
+              type="date"
+              value={selectedDate}
+              min={todayIso()}
+              onChange={(event) => {
+                setSelectedDate(event.target.value)
+                setRescheduleStart(null)
+                setRescheduleError(null)
+              }}
+              className={inputClass}
+            />
+          </label>
+
+          {availabilityLoading && (
+            <p className="text-sm text-muted-foreground">
+              Подбираем свободное время…
+            </p>
+          )}
+
+          {availabilityError && (
+            <div className="space-y-2">
+              <p className="text-sm text-destructive">{availabilityError}</p>
+              <Button
+                variant="outline"
+                onClick={() => setAvailabilityVersion((version) => version + 1)}
+              >
+                Повторить
+              </Button>
+            </div>
+          )}
+
+          {availability && !availabilityLoading && (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">
+                {availability.schedule.isClosed ? (
+                  <span className="text-muted-foreground">
+                    День отмечен как выходной.
+                  </span>
+                ) : (
+                  <span>
+                    Рабочий день:{' '}
+                    {formatTimeRange(
+                      availability.schedule.startTime,
+                      availability.schedule.endTime,
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {availability.slots.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  На этот день нет свободного времени нужной длительности.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {availability.slots.map((slot) => {
+                    const selected = rescheduleStart === slot.startTime
+
+                    return (
+                      <button
+                        key={slot.startTime}
+                        type="button"
+                        onClick={() =>
+                          setRescheduleStart(selected ? null : slot.startTime)
+                        }
+                        className={cn(
+                          'h-9 rounded-lg border px-2 text-sm transition-colors',
+                          selected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'bg-background hover:bg-accent/60',
+                        )}
+                      >
+                        {formatTimeRange(slot.startTime, slot.endTime)}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {rescheduleError && (
+            <p className="text-sm text-destructive">{rescheduleError}</p>
+          )}
+
+          <Button
+            onClick={() => void handleReschedule()}
+            disabled={!rescheduleStart || rescheduling}
+          >
+            {rescheduling ? 'Переносим…' : 'Перенести на выбранное время'}
+          </Button>
         </div>
       )}
 
