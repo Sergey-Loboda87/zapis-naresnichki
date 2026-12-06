@@ -1,8 +1,31 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa'
+
+const localCertPath = fileURLToPath(
+  new URL('./certs/local-cert.pem', import.meta.url),
+)
+const localKeyPath = fileURLToPath(
+  new URL('./certs/local-key.pem', import.meta.url),
+)
+
+function localHttps() {
+  if (
+    process.env.HTTPS !== '1' ||
+    !existsSync(localCertPath) ||
+    !existsSync(localKeyPath)
+  ) {
+    return undefined
+  }
+
+  return {
+    cert: readFileSync(localCertPath),
+    key: readFileSync(localKeyPath),
+  }
+}
 
 const clientManifest: Partial<ManifestOptions> = {
   id: '/',
@@ -70,6 +93,7 @@ function masterApp(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const isMaster = mode === 'master'
+  const https = localHttps()
 
   return {
     plugins: [
@@ -146,12 +170,14 @@ export default defineConfig(({ mode }) => {
       outDir: isMaster ? 'dist-master' : 'dist',
     },
     server: {
+      https,
       port: isMaster ? 5174 : 5173,
       proxy: {
         '/api': 'http://localhost:3001',
       },
     },
     preview: {
+      https,
       port: isMaster ? 4174 : 4173,
       proxy: {
         '/api': 'http://localhost:3001',
