@@ -30,6 +30,18 @@ export async function fetchRequestByToken(token: string) {
   return data
 }
 
+export async function fetchMasterStatus() {
+  const { data } = await api.get<{ initialized: boolean }>('/master/status')
+  return data
+}
+
+export async function setupMaster(password: string) {
+  const { data } = await api.post<{ token: string }>('/master/setup', {
+    password,
+  })
+  return data
+}
+
 export async function loginMaster(password: string) {
   const { data } = await api.post<{ token: string }>('/master/login', {
     password,
@@ -40,6 +52,10 @@ export async function loginMaster(password: string) {
 export async function fetchMasterRequests() {
   const { data } = await api.get<MasterRequest[]>('/master/requests')
   return data
+}
+
+export async function deleteMasterRequest(id: string) {
+  await api.delete(`/master/requests/${encodeURIComponent(id)}`)
 }
 
 export async function updateMasterRequestStatus(
