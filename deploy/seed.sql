@@ -1,0 +1,32 @@
+INSERT INTO services (id, slug, title, description, price, duration_min, photo_url, active, sort_order, updated_at)
+VALUES
+  ('seed-classic', 'classic', 'Классика',
+   'Одна искусственная ресница на каждую натуральную. Аккуратный, естественный взгляд без перегруза.',
+   2300, 120, '/images/services/classic.jpg', true, 0, now()),
+  ('seed-volume-1-5d', 'volume-1-5d', '1,5D объём',
+   'Полтора волоска на натуральную ресницу — мягкое уплотнение и лёгкий объём.',
+   2500, 150, '/images/services/volume-1-5d.jpg', true, 1, now()),
+  ('seed-volume-2d', 'volume-2d', '2D объём',
+   'Два волоска на ресницу. Выразительный объём, который остаётся естественным.',
+   2800, 180, '/images/services/volume-2d.jpg', true, 2, now()),
+  ('seed-volume-2-5d', 'volume-2-5d', '2,5D объём',
+   'Промежуточный объём между 2D и 3D — плотнее и заметнее, но без эффекта «кукольных» ресниц.',
+   3000, 210, '/images/services/volume-2-5d.jpg', true, 3, now()),
+  ('seed-volume-3d', 'volume-3d', '3D объём',
+   'Три волоска на ресницу. Максимальная выразительность для фото, сцены и особых случаев.',
+   3100, 240, '/images/services/volume-3d.jpg', true, 4, now()),
+  ('seed-lamination', 'lamination', 'Ламинирование ресниц',
+   'Изгиб, питание и укладка натуральных ресниц без наращивания.',
+   1800, 60, '/images/services/lamination.jpg', true, 5, now()),
+  ('seed-removal', 'removal', 'Снятие ресниц',
+   'Аккуратное снятие ресниц, в том числе после другого мастера.',
+   500, 30, '/images/services/removal.jpg', true, 6, now())
+ON CONFLICT (slug) DO UPDATE SET
+  title = EXCLUDED.title,
+  description = EXCLUDED.description,
+  price = EXCLUDED.price,
+  duration_min = EXCLUDED.duration_min,
+  photo_url = EXCLUDED.photo_url,
+  active = true,
+  sort_order = EXCLUDED.sort_order,
+  updated_at = now();
