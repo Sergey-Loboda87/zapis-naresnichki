@@ -31,3 +31,7 @@ dist-ssr
 
 # Local HTTPS certificates
 certs/
+
+# Temporary Word documents
+*.docx
+~$*.docx
