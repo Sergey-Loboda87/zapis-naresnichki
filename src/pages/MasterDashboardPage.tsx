@@ -11,6 +11,7 @@ import {
 } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { PushMasterCard } from '@/features/push/PushMasterCard'
+import { DeleteRequestButton } from '@/features/requests/DeleteRequestButton'
 import { formatDate, formatDateTime } from '@/lib/date'
 import { formatPrice } from '@/lib/format'
 import {
@@ -230,12 +231,22 @@ export function MasterDashboardPage() {
               <p className="text-xs text-muted-foreground">
                 Создана {formatDateTime(request.createdAt)}
               </p>
-              <Link
-                to={`/master/requests/${request.id}`}
-                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Обработать →
-              </Link>
+              <div className="flex items-center gap-3">
+                <DeleteRequestButton
+                  requestId={request.id}
+                  onDeleted={() =>
+                    setRequests((items) =>
+                      items.filter((item) => item.id !== request.id),
+                    )
+                  }
+                />
+                <Link
+                  to={`/master/requests/${request.id}`}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Обработать →
+                </Link>
+              </div>
             </div>
           </article>
         ))}

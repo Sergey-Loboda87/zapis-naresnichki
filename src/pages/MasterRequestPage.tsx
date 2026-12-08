@@ -14,6 +14,7 @@ import {
   sendMasterMessage,
 } from '@/api/schedule'
 import { Button } from '@/components/ui/button'
+import { DeleteRequestButton } from '@/features/requests/DeleteRequestButton'
 import { RequestChat } from '@/features/requests/RequestChat'
 import {
   formatDate,
@@ -812,6 +813,21 @@ export function MasterRequestPage() {
           Заявка отменена — предложение слотов недоступно.
         </p>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed bg-card p-5">
+        <div className="space-y-1">
+          <p className="font-medium">Удаление заявки</p>
+          <p className="text-sm text-muted-foreground">
+            Заявка, предложенные слоты и переписка будут удалены без
+            возможности восстановления.
+          </p>
+        </div>
+        <DeleteRequestButton
+          requestId={request.id}
+          size="default"
+          onDeleted={() => navigate('/master', { replace: true })}
+        />
+      </div>
     </section>
   )
 }

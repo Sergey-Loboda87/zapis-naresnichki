@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { getErrorMessage, setMasterToken } from '@/api/client'
-import { loginMaster } from '@/api/requests'
+import { fetchMasterStatus, loginMaster } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 
 const loginSchema = z.object({
@@ -23,6 +24,22 @@ export function MasterLoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: { password: '' },
   })
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetchMasterStatus()
+      .then(({ initialized }) => {
+        if (!cancelled && !initialized) {
+          navigate('/master/setup', { replace: true })
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [navigate])
 
   async function onSubmit(values: LoginValues) {
     try {
@@ -76,6 +93,16 @@ export function MasterLoginPage() {
           {isSubmitting ? 'Входим…' : 'Войти'}
         </Button>
       </form>
+
+      <p className="text-center text-sm text-muted-foreground">
+        Первый запуск?{' '}
+        <Link
+          to="/master/setup"
+          className="text-primary underline-offset-4 hover:underline"
+        >
+          Задать пароль
+        </Link>
+      </p>
     </section>
   )
 }
