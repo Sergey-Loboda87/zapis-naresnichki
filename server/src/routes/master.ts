@@ -2,9 +2,19 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../auth.js'
 import { prisma } from '../db.js'
+import { hashPassword, verifyPassword } from '../lib/password.js'
+
+const MASTER_ID = 'master'
 
 const loginSchema = z.object({
   password: z.string().min(1),
+})
+
+const setupSchema = z.object({
+  password: z
+    .string()
+    .min(8, 'Пароль должен быть не короче 8 символов')
+    .max(128, 'Пароль слишком длинный'),
 })
 
 const updateStatusSchema = z.object({
@@ -18,6 +28,56 @@ const updateStatusSchema = z.object({
 })
 
 export async function masterRoutes(app: FastifyInstance) {
+  app.get('/api/master/status', async () => {
+    const credential = await prisma.masterCredential.findUnique({
+      where: { id: MASTER_ID },
+      select: { id: true },
+    })
+
+    return { initialized: Boolean(credential) }
+  })
+
+  app.post('/api/master/setup', async (request, reply) => {
+    const parsed = setupSchema.safeParse(request.body)
+
+    if (!parsed.success) {
+      return reply.code(400).send({
+        message:
+          parsed.error.issues[0]?.message ?? 'Некорректный пароль',
+      })
+    }
+
+    const exists = await prisma.masterCredential.findUnique({
+      where: { id: MASTER_ID },
+      select: { id: true },
+    })
+
+    if (exists) {
+      return reply.code(409).send({ message: 'Пароль мастера уже задан' })
+    }
+
+    const passwordHash = await hashPassword(parsed.data.password)
+
+    try {
+      await prisma.masterCredential.create({
+        data: { id: MASTER_ID, passwordHash },
+      })
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        return reply.code(409).send({ message: 'Пароль мастера уже задан' })
+      }
+
+      throw error
+    }
+
+    const token = await reply.jwtSign(
+      { role: 'master' },
+      { expiresIn: '12h' },
+    )
+
+    return { token }
+  })
+
   app.post('/api/master/login', async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body)
 
@@ -25,12 +85,23 @@ export async function masterRoutes(app: FastifyInstance) {
       return reply.code(400).send({ message: 'Введите пароль' })
     }
 
-    const masterPassword = process.env.MASTER_PASSWORD
-    if (!masterPassword) {
-      throw new Error('MASTER_PASSWORD is not set')
+    const credential = await prisma.masterCredential.findUnique({
+      where: { id: MASTER_ID },
+      select: { passwordHash: true },
+    })
+
+    if (!credential) {
+      return reply
+        .code(409)
+        .send({ message: 'Пароль мастера ещё не задан' })
     }
 
-    if (parsed.data.password !== masterPassword) {
+    const valid = await verifyPassword(
+      parsed.data.password,
+      credential.passwordHash,
+    )
+
+    if (!valid) {
       return reply.code(401).send({ message: 'Неверный пароль' })
     }
 
@@ -81,6 +152,51 @@ export async function masterRoutes(app: FastifyInstance) {
         ...item,
         lastMessage: messages[0] ?? null,
       }))
+    },
+  )
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/master/requests/:id',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const { id } = request.params
+
+      const exists = await prisma.request.findUnique({
+        where: { id },
+        select: { id: true },
+      })
+
+      if (!exists) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      await prisma.$transaction(async (tx) => {
+        const subscriptions = await tx.pushSubscription.findMany({
+          where: { requestIds: { has: id } },
+          select: { id: true, audience: true, requestIds: true },
+        })
+
+        await tx.request.delete({ where: { id } })
+
+        for (const subscription of subscriptions) {
+          const requestIds = subscription.requestIds.filter(
+            (value) => value !== id,
+          )
+
+          if (requestIds.length === 0 && subscription.audience === 'CLIENT') {
+            await tx.pushSubscription.delete({
+              where: { id: subscription.id },
+            })
+          } else {
+            await tx.pushSubscription.update({
+              where: { id: subscription.id },
+              data: { requestIds },
+            })
+          }
+        }
+      })
+
+      return reply.code(204).send()
     },
   )
 

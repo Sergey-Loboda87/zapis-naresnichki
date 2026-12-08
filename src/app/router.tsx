@@ -22,6 +22,11 @@ const MasterLoginPage = lazy(() =>
     default: module.MasterLoginPage,
   })),
 )
+const MasterSetupPage = lazy(() =>
+  import('@/pages/MasterSetupPage').then((module) => ({
+    default: module.MasterSetupPage,
+  })),
+)
 const MasterRequestPage = lazy(() =>
   import('@/pages/MasterRequestPage').then((module) => ({
     default: module.MasterRequestPage,
@@ -63,6 +68,7 @@ export const router = createBrowserRouter([
       { path: 'booking/:slug', element: <BookingPage /> },
       { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
+      { path: 'master/setup', element: <MasterSetupPage /> },
       { path: 'master/login', element: <MasterLoginPage /> },
       { path: 'master', element: <MasterDashboardPage /> },
       { path: 'master/requests/:id', element: <MasterRequestPage /> },
