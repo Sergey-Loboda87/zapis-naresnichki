@@ -252,8 +252,10 @@ worker.
 - `POST /api/requests/:token/confirm-slot`
 - `POST /api/requests/:token/messages`
 - `POST /api/requests/:token/cancel`
-- `POST /api/master/login`, `GET /api/master/requests`
+- `GET /api/master/status`, `POST /api/master/setup`, `POST /api/master/login`
+- `GET /api/master/requests`
 - `PATCH /api/master/requests/:id/status`
+- `DELETE /api/master/requests/:id`
 - `GET /api/master/requests/:id`
 - `GET /api/master/requests/:id/free-slots?date=`
 - `POST /api/master/requests/:id/slots`
@@ -278,7 +280,11 @@ worker.
 `request_slots_confirmed_no_overlap` не даёт подтвердить два пересекающихся
 слота даже при одновременных запросах.
 
-Вход мастера — по паролю из `MASTER_PASSWORD` в `server/.env`.
+Вход мастера — по паролю, который задаётся при первом запуске на
+`/master/setup` и хранится в БД в виде scrypt-хэша. Задайте пароль сразу
+после публикации: пока он не задан, страница настройки открыта всем.
+Если пароль забыт, удалите строку из `master_credentials` и задайте его
+заново.
 
 Отмена: клиент может отменить заявку на любом этапе, включая подтверждённую
 запись; слот освобождается, мастер получает push. Мастер может отменить
