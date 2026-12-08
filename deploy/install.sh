@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-REPO_RAW="https://raw.githubusercontent.com/Sergey-Loboda87/zapis-naresnichki/master"
+REPO_RAW="https://cdn.jsdelivr.net/gh/Sergey-Loboda87/zapis-naresnichki@master"
 TARBALL_URL="${TARBALL_URL:-$REPO_RAW/deploy/foxlashes-release.tar.gz}"
 APP_DIR="/opt/foxlashes"
 SERVER_IP="${SERVER_IP:-193.233.49.240}"
