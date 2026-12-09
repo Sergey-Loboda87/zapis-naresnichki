@@ -13,12 +13,13 @@ import {
   todayIso,
   todayMonth,
 } from '@/lib/date'
-import { formatPrice, formatTimeRange } from '@/lib/format'
+import {
+  formatDuration,
+  formatPrice,
+  formatTimeRange,
+} from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { MonthAvailability } from '@/types/availability'
-
-const inputClass =
-  'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
 
 export function AvailabilityPage() {
   const { services, loading: servicesLoading, error: servicesError } =
@@ -32,15 +33,15 @@ export function AvailabilityPage() {
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    if (!serviceSlug && services.length > 0) {
-      setServiceSlug(services[0].slug)
+    if (!serviceSlug) {
+      setData(null)
+      setLoading(false)
+      setError(null)
+      return
     }
-  }, [serviceSlug, services])
-
-  useEffect(() => {
-    if (!serviceSlug) return
 
     let cancelled = false
+    setData(null)
     setLoading(true)
     setError(null)
 
@@ -92,8 +93,8 @@ export function AvailabilityPage() {
           Свободное время
         </h1>
         <p className="max-w-2xl text-muted-foreground">
-          Посмотрите, когда мастер может принять вас с выбранной услугой.
-          Затем выберите удобный слот и перейдите к записи.
+          Сначала выберите услугу — от её длительности зависит свободное
+          время. Затем выберите день и удобный слот.
         </p>
       </header>
 
@@ -105,21 +106,41 @@ export function AvailabilityPage() {
         <p className="text-sm text-destructive">{servicesError}</p>
       )}
 
-      {services.length > 0 && (
-        <label className="block max-w-md space-y-1.5 text-sm font-medium">
-          <span>Услуга</span>
-          <select
-            value={serviceSlug}
-            onChange={(event) => setServiceSlug(event.target.value)}
-            className={inputClass}
-          >
-            {services.map((service) => (
-              <option key={service.slug} value={service.slug}>
-                {service.title} · {formatPrice(service.price)}
-              </option>
-            ))}
-          </select>
-        </label>
+      {!servicesLoading && services.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-lg font-semibold">1. Выберите услугу</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {services.map((service) => {
+              const selected = service.slug === serviceSlug
+
+              return (
+                <button
+                  key={service.slug}
+                  type="button"
+                  onClick={() => setServiceSlug(service.slug)}
+                  className={cn(
+                    'rounded-2xl border bg-card p-4 text-left transition-colors',
+                    selected
+                      ? 'border-primary ring-2 ring-primary/20'
+                      : 'hover:bg-accent/40',
+                  )}
+                >
+                  <span className="block font-medium">{service.title}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">
+                    {formatPrice(service.price)} ·{' '}
+                    {formatDuration(service.durationMin)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {!serviceSlug && !servicesLoading && services.length > 0 && (
+        <p className="rounded-2xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
+          Выберите услугу, чтобы увидеть свободное время мастера.
+        </p>
       )}
 
       {loading && (
@@ -143,6 +164,9 @@ export function AvailabilityPage() {
       {data && !loading && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
           <div className="rounded-2xl border bg-card p-4 sm:p-6">
+            <h2 className="mb-4 text-lg font-semibold">
+              2. Выберите день
+            </h2>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Button
