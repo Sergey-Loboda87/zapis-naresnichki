@@ -283,7 +283,7 @@ export function MasterCalendarPage() {
                 key={slot.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-sm"
               >
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   <Link
                     to={`/master/requests/${slot.requestId}`}
                     className="font-medium hover:underline"
@@ -293,6 +293,11 @@ export function MasterCalendarPage() {
                   <p className="text-muted-foreground">
                     {slot.serviceTitle}
                   </p>
+                  {slot.comment && (
+                    <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                      Комментарий: {slot.comment}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-medium">

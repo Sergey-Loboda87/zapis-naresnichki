@@ -125,6 +125,7 @@ function loadDayData(dateIso: string) {
         request: {
           select: {
             clientName: true,
+            comment: true,
             service: { select: { title: true } },
           },
         },
@@ -332,6 +333,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
           id: slot.id,
           requestId: slot.requestId,
           clientName: slot.request.clientName,
+          comment: slot.request.comment,
           serviceTitle: slot.request.service.title,
           startTime: slot.startTime,
           endTime: slot.endTime,
