@@ -2,6 +2,11 @@ import { lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { MasterLayout } from '@/app/layout/MasterLayout'
 
+const MasterCalendarPage = lazy(() =>
+  import('@/pages/MasterCalendarPage').then((module) => ({
+    default: module.MasterCalendarPage,
+  })),
+)
 const MasterDashboardPage = lazy(() =>
   import('@/pages/MasterDashboardPage').then((module) => ({
     default: module.MasterDashboardPage,
@@ -43,6 +48,7 @@ export const router = createBrowserRouter([
       { path: 'master/login', element: <MasterLoginPage /> },
       { path: 'master', element: <MasterDashboardPage /> },
       { path: 'master/requests/:id', element: <MasterRequestPage /> },
+      { path: 'master/calendar', element: <MasterCalendarPage /> },
       { path: 'master/schedule', element: <MasterSchedulePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

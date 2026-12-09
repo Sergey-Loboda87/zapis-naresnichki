@@ -112,12 +112,20 @@ export function MasterDashboardPage() {
 
       <PushMasterCard />
 
-      <Link
-        to="/master/schedule"
-        className="inline-block text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        Календарь занятости →
-      </Link>
+      <div className="flex flex-wrap gap-4">
+        <Link
+          to="/master/calendar"
+          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Календарь записей →
+        </Link>
+        <Link
+          to="/master/schedule"
+          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          График работы →
+        </Link>
+      </div>
 
       {loading && (
         <p className="text-sm text-muted-foreground">Загружаем заявки…</p>
