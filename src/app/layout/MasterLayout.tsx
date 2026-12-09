@@ -28,7 +28,7 @@ export function MasterLayout() {
             className="whitespace-nowrap font-display text-xl font-semibold tracking-wide sm:text-2xl"
           >
             FOX_LASHES
-            <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 align-middle text-[10px] font-medium uppercase tracking-[0.15em] text-secondary-foreground">
+            <span className="ml-2 hidden rounded-full bg-secondary px-2 py-0.5 align-middle text-[10px] font-medium uppercase tracking-[0.15em] text-secondary-foreground sm:inline">
               мастер
             </span>
           </Link>
@@ -36,8 +36,11 @@ export function MasterLayout() {
             <NavLink to="/master" end className={navLinkClass}>
               Заявки
             </NavLink>
-            <NavLink to="/master/schedule" className={navLinkClass}>
+            <NavLink to="/master/calendar" className={navLinkClass}>
               Календарь
+            </NavLink>
+            <NavLink to="/master/schedule" className={navLinkClass}>
+              График
             </NavLink>
             <Button
               variant="ghost"
