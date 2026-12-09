@@ -21,6 +21,7 @@ export interface ScheduleSlot {
   id: string
   requestId: string
   clientName: string
+  comment: string | null
   serviceTitle: string
   startTime: string
   endTime: string

@@ -486,6 +486,7 @@
       "id": "cmx...",
       "requestId": "cmx...",
       "clientName": "Екатерина",
+      "comment": "Длина, изгиб, желаемый эффект",
       "serviceTitle": "Классика",
       "startTime": "09:00",
       "endTime": "11:00",
