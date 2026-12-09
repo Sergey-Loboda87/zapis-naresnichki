@@ -1,6 +1,6 @@
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Moon, Sun, UserRound } from 'lucide-react'
+import { CalendarDays, Moon, Sun, UserRound } from 'lucide-react'
 import { useThemeStore } from '@/app/store/theme'
 import { Button } from '@/components/ui/button'
 import {
@@ -48,6 +48,16 @@ export function AppLayout() {
             </NavLink>
             <NavLink to="/requests" className={navLinkClass}>
               Заявки
+            </NavLink>
+            <NavLink
+              to="/calendar"
+              aria-label="Свободное время"
+              className={({ isActive }) =>
+                cn(navLinkClass({ isActive }), 'flex items-center gap-1.5')
+              }
+            >
+              <CalendarDays className="size-4" />
+              <span className="hidden sm:inline">Время</span>
             </NavLink>
             <NavLink
               to="/profile"
