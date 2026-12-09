@@ -1,12 +1,14 @@
-import { Suspense } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { Moon, Sun } from 'lucide-react'
+import { Suspense, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Moon, Sun, UserRound } from 'lucide-react'
 import { useThemeStore } from '@/app/store/theme'
 import { Button } from '@/components/ui/button'
 import {
   useOfflineSync,
   useOnlineStatus,
 } from '@/features/offline/useOffline'
+import { ProfileDialog } from '@/features/profile/ProfileDialog'
+import { useClientProfile } from '@/features/profile/useClientProfile'
 import { cn } from '@/lib/utils'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -21,8 +23,14 @@ export function AppLayout() {
   const theme = useThemeStore((state) => state.theme)
   const toggleTheme = useThemeStore((state) => state.toggle)
   const online = useOnlineStatus()
+  const profile = useClientProfile()
+  const location = useLocation()
+  const [profilePromptClosed, setProfilePromptClosed] = useState(false)
 
   useOfflineSync()
+
+  const showProfilePrompt =
+    location.pathname === '/' && !profile && !profilePromptClosed
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -40,6 +48,16 @@ export function AppLayout() {
             </NavLink>
             <NavLink to="/requests" className={navLinkClass}>
               Заявки
+            </NavLink>
+            <NavLink
+              to="/profile"
+              aria-label="Профиль"
+              className={({ isActive }) =>
+                cn(navLinkClass({ isActive }), 'flex items-center gap-1.5')
+              }
+            >
+              <UserRound className="size-4" />
+              <span className="hidden sm:inline">Профиль</span>
             </NavLink>
             <Button
               variant="ghost"
@@ -74,6 +92,11 @@ export function AppLayout() {
       <footer className="border-t py-6 text-center text-sm text-muted-foreground">
         FOX_LASHES · Владивосток
       </footer>
+
+      <ProfileDialog
+        open={showProfilePrompt}
+        onClose={() => setProfilePromptClosed(true)}
+      />
     </div>
   )
 }

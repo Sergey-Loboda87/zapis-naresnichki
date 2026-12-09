@@ -7,6 +7,8 @@ import { getErrorMessage, isNetworkError } from '@/api/client'
 import { createRequest } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { useService } from '@/features/catalog/useServices'
+import { useClientProfile } from '@/features/profile/useClientProfile'
+import { saveClientProfile } from '@/lib/clientProfile'
 import { formatDate, todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
 import { enqueueRequest } from '@/lib/offlineQueue'
@@ -50,6 +52,7 @@ const inputClass =
 export function BookingPage() {
   const { slug } = useParams<{ slug: string }>()
   const { service, loading, error } = useService(slug)
+  const profile = useClientProfile()
   const navigate = useNavigate()
   const [queued, setQueued] = useState<{
     clientName: string
@@ -65,8 +68,8 @@ export function BookingPage() {
   } = useForm<BookingValues>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-      clientName: '',
-      contact: '',
+      clientName: profile?.name ?? '',
+      contact: profile?.contact ?? '',
       desiredDate: '',
       desiredTime: '',
       comment: '',
@@ -75,6 +78,11 @@ export function BookingPage() {
 
   async function onSubmit(values: BookingValues) {
     if (!service) return
+
+    saveClientProfile({
+      name: values.clientName,
+      contact: values.contact,
+    })
 
     const input = {
       serviceSlug: service.slug,
@@ -200,6 +208,23 @@ export function BookingPage() {
         className="space-y-5 rounded-2xl border bg-card p-6"
         noValidate
       >
+        <p className="rounded-lg bg-secondary/40 p-3 text-xs text-muted-foreground">
+          {profile ? (
+            <>
+              Имя и контакт подставлены из{' '}
+              <Link to="/profile" className="font-medium text-foreground underline">
+                профиля
+              </Link>
+              . Если что-то изменилось — поправьте здесь или в профиле.
+            </>
+          ) : (
+            <>
+              Заполните имя и контакт один раз — сохраним их в профиль и будем
+              подставлять в следующие заявки.
+            </>
+          )}
+        </p>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm font-medium">
             <span>Имя</span>

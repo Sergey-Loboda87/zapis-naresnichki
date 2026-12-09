@@ -22,6 +22,11 @@ const NotFoundPage = lazy(() =>
     default: module.NotFoundPage,
   })),
 )
+const ProfilePage = lazy(() =>
+  import('@/pages/ProfilePage').then((module) => ({
+    default: module.ProfilePage,
+  })),
+)
 const RequestSentPage = lazy(() =>
   import('@/pages/RequestSentPage').then((module) => ({
     default: module.RequestSentPage,
@@ -43,6 +48,7 @@ export const router = createBrowserRouter([
       { path: 'booking/:slug', element: <BookingPage /> },
       { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
+      { path: 'profile', element: <ProfilePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
