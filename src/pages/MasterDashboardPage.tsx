@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   clearMasterToken,
@@ -21,6 +21,9 @@ import {
 } from '@/lib/requestStatus'
 import type { MasterRequest, RequestStatus } from '@/types/request'
 
+const inputClass =
+  'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
+
 export function MasterDashboardPage() {
   const navigate = useNavigate()
   const [requests, setRequests] = useState<MasterRequest[]>([])
@@ -31,6 +34,24 @@ export function MasterDashboardPage() {
     id: string
     message: string
   } | null>(null)
+  const [clientFilter, setClientFilter] = useState('')
+
+  const clientOptions = useMemo(
+    () =>
+      [...new Set(requests.map((item) => item.clientName))].sort((a, b) =>
+        a.localeCompare(b, 'ru'),
+      ),
+    [requests],
+  )
+
+  const filteredRequests = useMemo(() => {
+    const query = clientFilter.trim().toLocaleLowerCase('ru-RU')
+    if (!query) return requests
+
+    return requests.filter((item) =>
+      item.clientName.toLocaleLowerCase('ru-RU').includes(query),
+    )
+  }, [clientFilter, requests])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -127,6 +148,36 @@ export function MasterDashboardPage() {
         </Link>
       </div>
 
+      {!loading && !error && requests.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
+          <label className="min-w-56 flex-1 space-y-1.5 text-sm font-medium">
+            <span>Клиент</span>
+            <input
+              value={clientFilter}
+              onChange={(event) => setClientFilter(event.target.value)}
+              list="master-client-list"
+              placeholder="Начните вводить имя"
+              className={inputClass}
+            />
+            <datalist id="master-client-list">
+              {clientOptions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </label>
+
+          {clientFilter && (
+            <Button variant="outline" onClick={() => setClientFilter('')}>
+              Сбросить
+            </Button>
+          )}
+
+          <p className="pb-2 text-xs text-muted-foreground">
+            Показано {filteredRequests.length} из {requests.length}
+          </p>
+        </div>
+      )}
+
       {loading && (
         <p className="text-sm text-muted-foreground">Загружаем заявки…</p>
       )}
@@ -144,8 +195,22 @@ export function MasterDashboardPage() {
         <p className="text-sm text-muted-foreground">Пока нет заявок.</p>
       )}
 
+      {!loading &&
+        !error &&
+        requests.length > 0 &&
+        filteredRequests.length === 0 && (
+          <div className="space-y-3 rounded-2xl border border-dashed bg-card p-6">
+            <p className="text-sm text-muted-foreground">
+              По клиенту «{clientFilter.trim()}» заявок нет.
+            </p>
+            <Button variant="outline" onClick={() => setClientFilter('')}>
+              Показать всех
+            </Button>
+          </div>
+        )}
+
       <div className="space-y-4">
-        {requests.map((request) => (
+        {filteredRequests.map((request) => (
           <article
             key={request.id}
             className="space-y-3 rounded-2xl border bg-card p-5"
