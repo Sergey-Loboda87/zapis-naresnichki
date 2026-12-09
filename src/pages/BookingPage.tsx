@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
 import { z } from 'zod'
 import { getErrorMessage, isNetworkError } from '@/api/client'
 import { createRequest } from '@/api/requests'
@@ -53,7 +58,18 @@ export function BookingPage() {
   const { slug } = useParams<{ slug: string }>()
   const { service, loading, error } = useService(slug)
   const profile = useClientProfile()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+
+  const queryDate = searchParams.get('date') ?? ''
+  const queryTime = searchParams.get('time') ?? ''
+  const initialDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(queryDate) && queryDate >= todayIso()
+      ? queryDate
+      : ''
+  const initialTime = STANDARD_SLOT_STARTS.includes(queryTime)
+    ? queryTime
+    : ''
   const [queued, setQueued] = useState<{
     clientName: string
     desiredDate: string
@@ -70,8 +86,8 @@ export function BookingPage() {
     defaultValues: {
       clientName: profile?.name ?? '',
       contact: profile?.contact ?? '',
-      desiredDate: '',
-      desiredTime: '',
+      desiredDate: initialDate,
+      desiredTime: initialTime,
       comment: '',
     },
   })
@@ -188,12 +204,20 @@ export function BookingPage() {
   return (
     <section className="mx-auto max-w-2xl space-y-6">
       <div className="space-y-2">
-        <Link
-          to={`/service/${service.slug}`}
-          className="inline-block text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          ← Назад к услуге
-        </Link>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link
+            to={`/service/${service.slug}`}
+            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            ← Назад к услуге
+          </Link>
+          <Link
+            to="/calendar"
+            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Свободное время мастера →
+          </Link>
+        </div>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Запись: {service.title}
         </h1>

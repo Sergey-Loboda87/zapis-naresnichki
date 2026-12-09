@@ -2,6 +2,7 @@ import 'dotenv/config'
 import Fastify, { type FastifyError } from 'fastify'
 import cors from '@fastify/cors'
 import jwt from '@fastify/jwt'
+import { availabilityRoutes } from './routes/availability.js'
 import { masterRoutes } from './routes/master.js'
 import { pushRoutes } from './routes/push.js'
 import { requestsRoutes } from './routes/requests.js'
@@ -29,6 +30,7 @@ export async function buildApp() {
   })
 
   await app.register(servicesRoutes)
+  await app.register(availabilityRoutes)
   await app.register(requestsRoutes)
   await app.register(masterRoutes)
   await app.register(scheduleRoutes)
