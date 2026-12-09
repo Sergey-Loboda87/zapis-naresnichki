@@ -54,6 +54,50 @@
 
 Одна активная услуга. `404`, если услуга не найдена или отключена.
 
+### `GET /api/services/:slug/availability`
+
+Публичное свободное время мастера для услуги. Передаётся либо `date`,
+либо `month`.
+
+```text
+GET /api/services/classic/availability?date=2026-12-10
+GET /api/services/classic/availability?month=2026-12
+```
+
+Ответ для дня:
+
+```json
+{
+  "date": "2026-12-10",
+  "service": {
+    "slug": "classic",
+    "title": "Классика",
+    "price": 2300,
+    "durationMin": 120
+  },
+  "schedule": {
+    "startTime": "09:00",
+    "endTime": "22:00",
+    "breakStart": null,
+    "breakEnd": null,
+    "isClosed": false,
+    "custom": true
+  },
+  "busy": [{ "startTime": "12:00", "endTime": "13:00" }],
+  "slots": [
+    { "startTime": "09:00", "endTime": "11:00" },
+    { "startTime": "14:30", "endTime": "16:30" }
+  ]
+}
+```
+
+Ответ для месяца содержит `days` — по каждому дню `isClosed`, рабочие часы
+и `freeSlots`.
+
+Клиент видит только свободные интервалы и занятые часы **без имён клиентов,
+комментариев и причин занятых блоков**. `400` — не указаны или некорректны
+`date`/`month`, `404` — услуга не найдена или отключена.
+
 ## Заявки клиента
 
 ### `POST /api/requests`
