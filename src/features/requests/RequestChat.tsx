@@ -114,31 +114,31 @@ export function RequestChat({
                     {viewer === 'MASTER' &&
                       message.author === 'CLIENT' &&
                       !message.acceptedAt &&
-                      onAcceptProposal && (
-                        <Button
-                          size="sm"
-                          variant={own ? 'secondary' : 'default'}
-                          disabled={acceptingMessageId === message.id}
-                          onClick={() => onAcceptProposal(message)}
-                        >
-                          {acceptingMessageId === message.id
-                            ? 'Подтверждаем…'
-                            : 'Подтвердить это время'}
-                        </Button>
-                      )}
+                      (onAcceptProposal || onProposeNewTime) && (
+                        <div className="flex flex-wrap gap-2">
+                          {onAcceptProposal && (
+                            <Button
+                              size="sm"
+                              variant={own ? 'secondary' : 'default'}
+                              disabled={acceptingMessageId === message.id}
+                              onClick={() => onAcceptProposal(message)}
+                            >
+                              {acceptingMessageId === message.id
+                                ? 'Подтверждаем…'
+                                : 'Подтвердить это время'}
+                            </Button>
+                          )}
 
-                    {viewer === 'MASTER' &&
-                      message.author === 'CLIENT' &&
-                      !message.acceptedAt &&
-                      !onAcceptProposal &&
-                      onProposeNewTime && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={onProposeNewTime}
-                        >
-                          Предложить новое время
-                        </Button>
+                          {onProposeNewTime && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={onProposeNewTime}
+                            >
+                              Предложить своё время
+                            </Button>
+                          )}
+                        </div>
                       )}
                   </div>
                 )}

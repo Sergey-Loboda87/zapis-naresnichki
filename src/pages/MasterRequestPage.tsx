@@ -617,9 +617,7 @@ export function MasterRequestPage() {
         sending={chatSending}
         error={chatError}
         disabled={request.status === 'CANCELLED'}
-        onAcceptProposal={
-          request.status === 'CONFIRMED' ? handleAcceptProposal : undefined
-        }
+        onAcceptProposal={handleAcceptProposal}
         onProposeNewTime={canPropose ? openProposalModal : undefined}
         acceptingMessageId={acceptingMessageId}
         acceptError={acceptError}
