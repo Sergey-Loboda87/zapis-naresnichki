@@ -172,6 +172,8 @@ cat >/etc/caddy/Caddyfile <<CADDY
 ${CLIENT_DOMAIN} {
   encode zstd gzip
   root * ${APP_DIR}/client
+  @nocache not path /assets/*
+  header @nocache Cache-Control "no-cache"
   @api path /api/*
   handle @api {
     reverse_proxy 127.0.0.1:3001
@@ -185,6 +187,8 @@ ${CLIENT_DOMAIN} {
 ${MASTER_DOMAIN} {
   encode zstd gzip
   root * ${APP_DIR}/master
+  @nocache not path /assets/*
+  header @nocache Cache-Control "no-cache"
   @api path /api/*
   handle @api {
     reverse_proxy 127.0.0.1:3001
