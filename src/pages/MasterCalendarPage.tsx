@@ -16,7 +16,6 @@ import {
   todayIso,
   todayMonth,
 } from '@/lib/date'
-import { formatTimeRange } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { MonthSchedule, ScheduleDayDetail } from '@/types/schedule'
 
@@ -300,9 +299,7 @@ export function MasterCalendarPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-medium">
-                    {formatTimeRange(slot.startTime, slot.endTime)}
-                  </span>
+                  <span className="font-medium">{slot.startTime}</span>
                   <span
                     className={cn(
                       'rounded-full px-2.5 py-1 text-xs font-medium',

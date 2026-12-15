@@ -78,7 +78,6 @@ export async function sendDailyReminders(tomorrowIso: string) {
     orderBy: { startTime: 'asc' },
     select: {
       startTime: true,
-      endTime: true,
       request: {
         select: {
           id: true,
@@ -95,7 +94,7 @@ export async function sendDailyReminders(tomorrowIso: string) {
 
   const masterLines = slots.map(
     (slot) =>
-      `${slot.startTime}–${slot.endTime} — ${slot.request.clientName} (${slot.request.contact}) · ${slot.request.service.title}`,
+      `${slot.startTime} — ${slot.request.clientName} (${slot.request.contact}) · ${slot.request.service.title}`,
   )
 
   notifyMaster(
@@ -113,7 +112,7 @@ export async function sendDailyReminders(tomorrowIso: string) {
   for (const slot of slots) {
     notifyClient(slot.request.id, {
       title: 'Напоминание о записи',
-      body: `Завтра, ${slot.startTime}–${slot.endTime} · ${slot.request.service.title}`,
+      body: `Завтра, ${slot.startTime} · ${slot.request.service.title}`,
       url: `/sent/${slot.request.publicToken}`,
       tag: `reminder-${slot.request.id}`,
     })

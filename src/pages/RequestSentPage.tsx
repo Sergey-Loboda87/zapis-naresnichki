@@ -11,7 +11,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { RequestChat } from '@/features/requests/RequestChat'
 import { formatDate, isoDateOnly, todayIso } from '@/lib/date'
-import { formatTimeRange } from '@/lib/format'
 import {
   requestStatusBadgeClass,
   requestStatusLabels,
@@ -309,9 +308,7 @@ export function RequestSentPage() {
           <p className="text-lg font-medium">
             {formatDate(confirmedSlot.date)}
           </p>
-          <p className="text-muted-foreground">
-            {formatTimeRange(confirmedSlot.startTime, confirmedSlot.endTime)}
-          </p>
+          <p className="text-muted-foreground">{confirmedSlot.startTime}</p>
         </div>
       )}
 
@@ -329,10 +326,8 @@ export function RequestSentPage() {
             <p className="rounded-xl bg-accent/40 p-3 text-sm">
               Запрос на перенос отправлен:{' '}
               {formatDate(pendingReschedule.proposedDate as string)},{' '}
-              {formatTimeRange(
-                pendingReschedule.proposedStartTime as string,
-                pendingReschedule.proposedEndTime as string,
-              )}. Ждём подтверждения мастера.
+              {pendingReschedule.proposedStartTime}. Ждём подтверждения
+              мастера.
             </p>
           )}
 
@@ -436,7 +431,7 @@ export function RequestSentPage() {
                     <div>
                       <p className="font-medium">{formatDate(slot.date)}</p>
                       <p className="text-sm text-muted-foreground">
-                        {formatTimeRange(slot.startTime, slot.endTime)}
+                        {slot.startTime}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -518,10 +513,7 @@ export function RequestSentPage() {
                 <span className="text-muted-foreground">·</span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   <Clock className="size-4 text-primary" />
-                  {formatTimeRange(
-                    counterSlot.startTime,
-                    counterSlot.endTime,
-                  )}
+                  {counterSlot.startTime}
                 </span>
               </div>
             </div>

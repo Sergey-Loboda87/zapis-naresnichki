@@ -1,11 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db.js'
-import {
-  minutesToTime,
-  STANDARD_SLOT_STARTS,
-  timeToMinutes,
-} from '../lib/availability.js'
+import { STANDARD_SLOT_STARTS } from '../lib/availability.js'
 import { isSlotConflictError } from '../lib/conflicts.js'
 import { notifyMaster } from '../lib/push.js'
 
@@ -308,8 +304,7 @@ export async function requestsRoutes(app: FastifyInstance) {
         where: {
           date: slot.date,
           status: 'CONFIRMED',
-          startTime: { lt: slot.endTime },
-          endTime: { gt: slot.startTime },
+          startTime: slot.startTime,
         },
         select: { id: true },
       })
@@ -357,7 +352,7 @@ export async function requestsRoutes(app: FastifyInstance) {
           'Клиент подтвердил запись',
           item.clientName,
           item.service.title,
-          `${slotDate} ${slot.startTime}–${slot.endTime}`,
+          `${slotDate} ${slot.startTime}`,
         ].join('\n'),
       )
 
@@ -405,7 +400,7 @@ export async function requestsRoutes(app: FastifyInstance) {
           id: true,
           status: true,
           clientName: true,
-          service: { select: { title: true, durationMin: true } },
+          service: { select: { title: true } },
         },
       })
 
@@ -420,21 +415,6 @@ export async function requestsRoutes(app: FastifyInstance) {
       const isRescheduleRequest =
         Boolean(input.proposedStartTime) && item.status === 'CONFIRMED'
 
-      let proposedEndTime: string | null = null
-
-      if (input.proposedStartTime) {
-        const endMin =
-          timeToMinutes(input.proposedStartTime) + item.service.durationMin
-
-        if (endMin > 23 * 60 + 59) {
-          return reply
-            .code(400)
-            .send({ message: 'Услуга не помещается в этот день' })
-        }
-
-        proposedEndTime = minutesToTime(endMin)
-      }
-
       await prisma.$transaction(async (tx) => {
         await tx.requestMessage.create({
           data: {
@@ -445,7 +425,7 @@ export async function requestsRoutes(app: FastifyInstance) {
               ? dateFromIso(input.proposedDate)
               : null,
             proposedStartTime: input.proposedStartTime ?? null,
-            proposedEndTime,
+            proposedEndTime: null,
           },
         })
 
@@ -458,7 +438,7 @@ export async function requestsRoutes(app: FastifyInstance) {
       })
 
       const proposalText = input.proposedStartTime
-        ? `\nПредлагает: ${input.proposedDate} ${input.proposedStartTime}–${proposedEndTime}`
+        ? `\nПредлагает: ${input.proposedDate} ${input.proposedStartTime}`
         : ''
 
       const notificationTitle = isRescheduleRequest

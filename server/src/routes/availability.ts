@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { prisma } from '../db.js'
 import {
-  computeFreeSlots,
+  computeStartSlots,
   DEFAULT_DAY_SCHEDULE,
   type DaySchedule,
 } from '../lib/availability.js'
@@ -119,12 +119,19 @@ export async function availabilityRoutes(app: FastifyInstance) {
         prisma.requestSlot.findMany({
           where: { date: dayDate, status: 'CONFIRMED' },
           orderBy: { startTime: 'asc' },
-          select: { startTime: true, endTime: true },
+          select: { startTime: true },
         }),
       ])
 
       const schedule = scheduleFromRecord(scheduleDay ?? undefined)
-      const busy = [...busyBlocks, ...confirmedSlots]
+      const occupiedStartTimes = confirmedSlots.map((slot) => slot.startTime)
+      const busy = [
+        ...busyBlocks,
+        ...confirmedSlots.map((slot) => ({
+          startTime: slot.startTime,
+          endTime: slot.startTime,
+        })),
+      ]
 
       return {
         date,
@@ -134,7 +141,7 @@ export async function availabilityRoutes(app: FastifyInstance) {
           custom: Boolean(scheduleDay),
         },
         busy,
-        slots: computeFreeSlots(schedule, busy, service.durationMin),
+        slots: computeStartSlots(schedule, busyBlocks, occupiedStartTimes),
       }
     }
 
@@ -156,7 +163,7 @@ export async function availabilityRoutes(app: FastifyInstance) {
           date: { gte: from, lt: to },
           status: 'CONFIRMED',
         },
-        select: { date: true, startTime: true, endTime: true },
+        select: { date: true, startTime: true },
       }),
     ])
 
@@ -168,11 +175,20 @@ export async function availabilityRoutes(app: FastifyInstance) {
       Array<{ startTime: string; endTime: string }>
     >()
 
-    for (const block of [...busyBlocks, ...confirmedSlots]) {
+    for (const block of busyBlocks) {
       const key = isoFromDate(block.date)
       const items = busyByDate.get(key) ?? []
       items.push({ startTime: block.startTime, endTime: block.endTime })
       busyByDate.set(key, items)
+    }
+
+    const occupiedByDate = new Map<string, string[]>()
+
+    for (const slot of confirmedSlots) {
+      const key = isoFromDate(slot.date)
+      const items = occupiedByDate.get(key) ?? []
+      items.push(slot.startTime)
+      occupiedByDate.set(key, items)
     }
 
     return {
@@ -191,10 +207,10 @@ export async function availabilityRoutes(app: FastifyInstance) {
           breakStart: schedule.breakStart,
           breakEnd: schedule.breakEnd,
           custom: Boolean(day),
-          freeSlots: computeFreeSlots(
+          freeSlots: computeStartSlots(
             schedule,
             busy,
-            service.durationMin,
+            occupiedByDate.get(dayIso) ?? [],
           ),
         }
       }),

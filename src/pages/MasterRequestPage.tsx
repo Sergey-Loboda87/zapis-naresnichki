@@ -29,7 +29,6 @@ import {
   requestStatusBadgeClass,
   requestStatusLabels,
 } from '@/lib/requestStatus'
-import { addMinutesToTime } from '@/lib/slots'
 import { cn } from '@/lib/utils'
 import type { MasterRequestDetail, RequestMessage } from '@/types/request'
 import type { DayAvailability } from '@/types/schedule'
@@ -40,7 +39,6 @@ const inputClass =
 interface SelectedSlot {
   date: string
   startTime: string
-  endTime: string
 }
 
 export function MasterRequestPage() {
@@ -169,7 +167,7 @@ export function MasterRequestPage() {
     )
   }
 
-  function toggleSlot(slot: { startTime: string; endTime: string }) {
+  function toggleSlot(slot: { startTime: string }) {
     setProposalError(null)
 
     setSelectedSlots((slots) => {
@@ -190,10 +188,7 @@ export function MasterRequestPage() {
 
       if (slots.length >= 4) return slots
 
-      return [
-        ...slots,
-        { date: selectedDate, startTime: slot.startTime, endTime: slot.endTime },
-      ]
+      return [...slots, { date: selectedDate, startTime: slot.startTime }]
     })
   }
 
@@ -206,33 +201,23 @@ export function MasterRequestPage() {
   }
 
   function addCustomSlot() {
-    if (!request) return
-
     if (selectedSlots.length >= 4) {
       setProposalError('Можно предложить не больше 4 вариантов')
       return
     }
 
-    if (selectedSlots.some(
-      (slot) => slot.date === selectedDate && slot.startTime === customTime,
-    )) {
+    if (
+      selectedSlots.some(
+        (slot) => slot.date === selectedDate && slot.startTime === customTime,
+      )
+    ) {
       setProposalError('Это время уже добавлено')
-      return
-    }
-
-    const endTime = addMinutesToTime(
-      customTime,
-      request.service.durationMin,
-    )
-
-    if (endTime >= '24:00' || endTime <= customTime) {
-      setProposalError('Услуга не помещается в этот день')
       return
     }
 
     setSelectedSlots((slots) => [
       ...slots,
-      { date: selectedDate, startTime: customTime, endTime },
+      { date: selectedDate, startTime: customTime },
     ])
     setProposalError(null)
   }
@@ -446,8 +431,7 @@ export function MasterRequestPage() {
             Запись подтверждена
           </p>
           <p className="text-lg font-medium">
-            {formatDate(confirmedSlot.date)} ·{' '}
-            {formatTimeRange(confirmedSlot.startTime, confirmedSlot.endTime)}
+            {formatDate(confirmedSlot.date)} · {confirmedSlot.startTime}
           </p>
         </div>
       )}
@@ -491,18 +475,6 @@ export function MasterRequestPage() {
               />
             </label>
 
-            {rescheduleStart && (
-              <p className="pb-2 text-xs text-muted-foreground">
-                Окончание:{' '}
-                {formatTimeRange(
-                  rescheduleStart,
-                  addMinutesToTime(
-                    rescheduleStart,
-                    request.service.durationMin,
-                  ),
-                )}
-              </p>
-            )}
           </div>
 
           {availabilityLoading && (
@@ -564,7 +536,7 @@ export function MasterRequestPage() {
                             : 'bg-background hover:bg-accent/60',
                         )}
                       >
-                        {formatTimeRange(slot.startTime, slot.endTime)}
+                        {slot.startTime}
                       </button>
                     )
                   })}
@@ -601,9 +573,7 @@ export function MasterRequestPage() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm"
               >
                 <span>{formatSlotDate(slot.date)}</span>
-                <span className="font-medium">
-                  {formatTimeRange(slot.startTime, slot.endTime)}
-                </span>
+                <span className="font-medium">{slot.startTime}</span>
               </li>
             ))}
           </ul>
@@ -704,13 +674,6 @@ export function MasterRequestPage() {
                 >
                   Добавить время
                 </Button>
-                <p className="pb-2 text-xs text-muted-foreground">
-                  Окончание:{' '}
-                  {formatTimeRange(
-                    customTime,
-                    addMinutesToTime(customTime, request.service.durationMin),
-                  )}
-                </p>
               </div>
 
               {availabilityLoading && (
@@ -783,7 +746,7 @@ export function MasterRequestPage() {
                       {availability.confirmed
                         .map(
                           (slot) =>
-                            `${formatTimeRange(slot.startTime, slot.endTime)} (${slot.clientName})`,
+                            `${slot.startTime} (${slot.clientName})`,
                         )
                         .join(', ')}
                     </p>
@@ -791,8 +754,8 @@ export function MasterRequestPage() {
 
                   {availability.slots.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                      На этот день нет свободного времени нужной
-                      длительности. Выберите другой день.
+                      На этот день свободного времени нет. Выберите другой
+                      день.
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -815,7 +778,7 @@ export function MasterRequestPage() {
                                 : 'bg-background hover:bg-accent/60',
                             )}
                           >
-                            {formatTimeRange(slot.startTime, slot.endTime)}
+                            {slot.startTime}
                           </button>
                         )
                       })}
@@ -837,8 +800,7 @@ export function MasterRequestPage() {
                         onClick={() => removeSlot(slot.date, slot.startTime)}
                         className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary transition-colors hover:bg-primary/20"
                       >
-                        {formatSlotDate(slot.date)},{' '}
-                        {formatTimeRange(slot.startTime, slot.endTime)} ×
+                        {formatSlotDate(slot.date)}, {slot.startTime} ×
                       </button>
                     ))}
                   </div>

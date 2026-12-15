@@ -93,8 +93,7 @@ export function AvailabilityPage() {
           Свободное время
         </h1>
         <p className="max-w-2xl text-muted-foreground">
-          Сначала выберите услугу — от её длительности зависит свободное
-          время. Затем выберите день и удобный слот.
+          Сначала выберите услугу, затем день и удобное время начала.
         </p>
       </header>
 
@@ -303,7 +302,7 @@ export function AvailabilityPage() {
                         to={`/booking/${serviceSlug}?date=${selectedDate}&time=${slot.startTime}`}
                       >
                         <span className="font-medium">
-                          {formatTimeRange(slot.startTime, slot.endTime)}
+                          {slot.startTime}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Записаться

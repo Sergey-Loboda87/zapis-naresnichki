@@ -8,7 +8,7 @@ import {
   usePendingRequestsCount,
 } from '@/features/offline/useOffline'
 import { formatDate, formatDateTime, formatSlotDate } from '@/lib/date'
-import { formatPrice, formatTimeRange } from '@/lib/format'
+import { formatPrice } from '@/lib/format'
 import {
   flushPendingRequests,
   PENDING_REQUESTS_EVENT,
@@ -201,10 +201,7 @@ export function MyRequestsPage() {
               {confirmedSlot ? (
                 <p className="rounded-lg bg-primary/5 p-3 text-sm">
                   Запись подтверждена: {formatSlotDate(confirmedSlot.date)},{' '}
-                  {formatTimeRange(
-                    confirmedSlot.startTime,
-                    confirmedSlot.endTime,
-                  )}
+                  {confirmedSlot.startTime}
                 </p>
               ) : request.status === 'SLOTS_PROPOSED' &&
                 proposedCount > 0 ? (

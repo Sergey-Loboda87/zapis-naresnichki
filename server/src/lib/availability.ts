@@ -99,43 +99,44 @@ function freeIntervals(schedule: DaySchedule, blocked: TimeRange[]) {
   return subtractIntervals({ start: workStart, end: workEnd }, blocks)
 }
 
-export function computeFreeSlots(
+export function computeStartSlots(
   schedule: DaySchedule,
   blocked: TimeRange[],
-  durationMin: number,
+  occupiedStartTimes: string[] = [],
 ): TimeRange[] {
-  if (schedule.isClosed || durationMin <= 0) return []
+  if (schedule.isClosed) return []
 
   const intervals = freeIntervals(schedule, blocked)
+  const occupied = new Set(occupiedStartTimes)
 
   return STANDARD_SLOT_STARTS.flatMap((startTime) => {
-    const start = timeToMinutes(startTime)
-    const end = start + durationMin
+    if (occupied.has(startTime)) return []
 
+    const start = timeToMinutes(startTime)
     const fits = intervals.some(
-      (interval) => start >= interval.start && end <= interval.end,
+      (interval) => start >= interval.start && start < interval.end,
     )
 
-    return fits ? [{ startTime, endTime: minutesToTime(end) }] : []
+    return fits ? [{ startTime, endTime: startTime }] : []
   })
 }
 
-export function findAvailableSlot(
+export function findAvailableStart(
   schedule: DaySchedule,
   blocked: TimeRange[],
-  durationMin: number,
+  occupiedStartTimes: string[],
   startTime: string,
 ): TimeRange | null {
-  if (schedule.isClosed || durationMin <= 0 || !isTime(startTime)) {
+  if (schedule.isClosed || !isTime(startTime)) {
     return null
   }
 
-  const start = timeToMinutes(startTime)
-  const end = start + durationMin
+  if (occupiedStartTimes.includes(startTime)) return null
 
+  const start = timeToMinutes(startTime)
   const fits = freeIntervals(schedule, blocked).some(
-    (interval) => start >= interval.start && end <= interval.end,
+    (interval) => start >= interval.start && start < interval.end,
   )
 
-  return fits ? { startTime, endTime: minutesToTime(end) } : null
+  return fits ? { startTime, endTime: startTime } : null
 }

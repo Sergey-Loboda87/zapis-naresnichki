@@ -3,9 +3,9 @@ import { z } from 'zod'
 import { authenticate } from '../auth.js'
 import { prisma } from '../db.js'
 import {
-  computeFreeSlots,
+  computeStartSlots,
   DEFAULT_DAY_SCHEDULE,
-  findAvailableSlot,
+  findAvailableStart,
   timeToMinutes,
 } from '../lib/availability.js'
 import { isSlotConflictError } from '../lib/conflicts.js'
@@ -138,36 +138,27 @@ function loadDayData(dateIso: string) {
   }))
 }
 
-async function loadAvailability(
-  dateIso: string,
-  durationMin: number,
-  excludeRequestId?: string,
-) {
+async function loadAvailability(dateIso: string, excludeRequestId?: string) {
   const data = await loadDayData(dateIso)
   const schedule = schedulePayload(data.scheduleDay)
 
-  const blocked = [
-    ...data.busyBlocks.map((block) => ({
-      startTime: block.startTime,
-      endTime: block.endTime,
-    })),
-    ...data.slots
-      .filter(
-        (slot) =>
-          slot.status === 'CONFIRMED' &&
-          slot.requestId !== excludeRequestId,
-      )
-      .map((slot) => ({
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-      })),
-  ]
+  const blocked = data.busyBlocks.map((block) => ({
+    startTime: block.startTime,
+    endTime: block.endTime,
+  }))
+  const occupiedStartTimes = data.slots
+    .filter(
+      (slot) =>
+        slot.status === 'CONFIRMED' && slot.requestId !== excludeRequestId,
+    )
+    .map((slot) => slot.startTime)
 
   return {
     ...data,
     schedule,
     blocked,
-    freeSlots: computeFreeSlots(schedule, blocked, durationMin),
+    occupiedStartTimes,
+    freeSlots: computeStartSlots(schedule, blocked, occupiedStartTimes),
   }
 }
 
@@ -516,11 +507,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: 'Заявка не найдена' })
       }
 
-      const availability = await loadAvailability(
-        date,
-        item.service.durationMin,
-        request.params.id,
-      )
+      const availability = await loadAvailability(date, request.params.id)
 
       return {
         date,
@@ -613,10 +600,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
         }
 
         if (!availabilityByDate.has(slot.date)) {
-          availabilityByDate.set(
-            slot.date,
-            await loadAvailability(slot.date, item.service.durationMin),
-          )
+          availabilityByDate.set(slot.date, await loadAvailability(slot.date))
         }
 
         const availability = availabilityByDate.get(slot.date)
@@ -625,10 +609,10 @@ export async function scheduleRoutes(app: FastifyInstance) {
             (free) => free.startTime === slot.startTime,
           ) ??
           (availability
-            ? findAvailableSlot(
+            ? findAvailableStart(
                 availability.schedule,
                 availability.blocked,
-                item.service.durationMin,
+                availability.occupiedStartTimes,
                 slot.startTime,
               )
             : null)
@@ -644,9 +628,9 @@ export async function scheduleRoutes(app: FastifyInstance) {
           requestId: item.id,
           date: dateFromIso(slot.date),
           startTime: match.startTime,
-          endTime: match.endTime,
+          endTime: match.startTime,
           startMin: timeToMinutes(match.startTime),
-          endMin: timeToMinutes(match.endTime),
+          endMin: timeToMinutes(match.startTime),
         })
       }
 
@@ -786,19 +770,15 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(400).send({ message: 'Дата уже прошла' })
       }
 
-      const availability = await loadAvailability(
-        dateIso,
-        item.service.durationMin,
-        item.id,
-      )
+      const availability = await loadAvailability(dateIso, item.id)
       const match =
         availability.freeSlots.find(
           (slot) => slot.startTime === message.proposedStartTime,
         ) ??
-        findAvailableSlot(
+        findAvailableStart(
           availability.schedule,
           availability.blocked,
-          item.service.durationMin,
+          availability.occupiedStartTimes,
           message.proposedStartTime as string,
         )
 
@@ -818,9 +798,9 @@ export async function scheduleRoutes(app: FastifyInstance) {
               requestId: item.id,
               date: message.proposedDate,
               startTime: match.startTime,
-              endTime: match.endTime,
+              endTime: match.startTime,
               startMin: timeToMinutes(match.startTime),
-              endMin: timeToMinutes(match.endTime),
+              endMin: timeToMinutes(match.startTime),
               status: 'CONFIRMED',
             },
           }),
@@ -854,7 +834,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
 
       notifyClient(item.id, {
         title: isReschedule ? 'Запись перенесена' : 'Запись подтверждена',
-        body: `${dateIso}, ${match.startTime}–${match.endTime}`,
+        body: `${dateIso}, ${match.startTime}`,
         url: `/sent/${item.publicToken}`,
         tag: `confirmed-${item.id}`,
       })
@@ -908,19 +888,15 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(400).send({ message: 'Дата уже прошла' })
       }
 
-      const availability = await loadAvailability(
-        input.date,
-        item.service.durationMin,
-        item.id,
-      )
+      const availability = await loadAvailability(input.date, item.id)
       const match =
         availability.freeSlots.find(
           (slot) => slot.startTime === input.startTime,
         ) ??
-        findAvailableSlot(
+        findAvailableStart(
           availability.schedule,
           availability.blocked,
-          item.service.durationMin,
+          availability.occupiedStartTimes,
           input.startTime,
         )
 
@@ -940,9 +916,9 @@ export async function scheduleRoutes(app: FastifyInstance) {
               requestId: item.id,
               date: dateFromIso(input.date),
               startTime: match.startTime,
-              endTime: match.endTime,
+              endTime: match.startTime,
               startMin: timeToMinutes(match.startTime),
-              endMin: timeToMinutes(match.endTime),
+              endMin: timeToMinutes(match.startTime),
               status: 'CONFIRMED',
             },
           }),
@@ -950,7 +926,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
             data: {
               requestId: item.id,
               author: 'MASTER',
-              text: `Переношу запись на ${input.date}, ${match.startTime}–${match.endTime}`,
+              text: `Переношу запись на ${input.date}, ${match.startTime}`,
             },
           }),
         ])
@@ -966,7 +942,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
 
       notifyClient(item.id, {
         title: 'Запись перенесена',
-        body: `${input.date}, ${match.startTime}–${match.endTime}`,
+        body: `${input.date}, ${match.startTime}`,
         url: `/sent/${item.publicToken}`,
         tag: `confirmed-${item.id}`,
       })

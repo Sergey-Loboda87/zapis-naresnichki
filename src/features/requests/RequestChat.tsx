@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatDateTime, formatSlotDate } from '@/lib/date'
-import { formatTimeRange } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { MessageAuthor, RequestMessage } from '@/types/request'
 
@@ -37,7 +36,7 @@ export function RequestChat({
       Boolean(message.proposedDate) &&
       Boolean(message.proposedStartTime) &&
       !message.acceptedAt,
-  )
+  )  // слот задаётся только временем начала
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,8 +88,7 @@ export function RequestChat({
             const own = message.author === viewer
             const hasProposal =
               Boolean(message.proposedDate) &&
-              Boolean(message.proposedStartTime) &&
-              Boolean(message.proposedEndTime)
+              Boolean(message.proposedStartTime)
 
             return (
               <li
@@ -121,10 +119,7 @@ export function RequestChat({
                     </p>
                     <p className="font-medium">
                       {formatSlotDate(message.proposedDate as string)},{' '}
-                      {formatTimeRange(
-                        message.proposedStartTime as string,
-                        message.proposedEndTime as string,
-                      )}
+                      {message.proposedStartTime}
                     </p>
 
                     {message.acceptedAt ? (
