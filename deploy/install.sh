@@ -4,7 +4,7 @@ set -Eeuo pipefail
 REPO_RAW="https://cdn.jsdelivr.net/gh/Sergey-Loboda87/zapis-naresnichki@master"
 TARBALL_URL="${TARBALL_URL:-$REPO_RAW/deploy/foxlashes-release.tar.gz}"
 APP_DIR="/opt/foxlashes"
-SERVER_IP="${SERVER_IP:-193.233.49.240}"
+SERVER_IP="${SERVER_IP:-45.95.232.246}"
 CLIENT_DOMAIN="${CLIENT_DOMAIN:-zapis.${SERVER_IP//./-}.sslip.io}"
 MASTER_DOMAIN="${MASTER_DOMAIN:-master.${SERVER_IP//./-}.sslip.io}"
 DB_NAME="zapis_naresnichki"
@@ -23,7 +23,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "=== Package installation ==="
 apt-get update
-apt-get install -y curl ca-certificates xz-utils postgresql postgresql-contrib caddy
+apt-get install -y curl ca-certificates xz-utils postgresql postgresql-contrib caddy ufw fail2ban
 
 echo "=== Swap ==="
 if [ "$(free -m | awk '/^Mem:/{print $2}')" -lt 1800 ] && ! swapon --show | grep -q /swapfile; then
@@ -99,9 +99,9 @@ npm ci --omit=dev --no-audit --no-fund
 echo "=== Database migrations ==="
 for migration in $(find prisma/migrations -name migration.sql | sort); do
   echo "Applying ${migration}"
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+  psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f "$migration"
 done
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$SEED_SQL"
+psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f "$SEED_SQL"
 
 echo "=== Environment ==="
 JWT_SECRET="$(openssl rand -hex 48)"
@@ -169,10 +169,6 @@ echo "API is up"
 
 echo "=== Caddy ==="
 cat >/etc/caddy/Caddyfile <<CADDY
-{
-  email admin@foxlashes.local
-}
-
 ${CLIENT_DOMAIN} {
   encode zstd gzip
   root * ${APP_DIR}/client
@@ -203,6 +199,30 @@ CADDY
 caddy validate --config /etc/caddy/Caddyfile
 systemctl enable --now caddy
 systemctl restart caddy
+
+echo "=== Firewall and fail2ban ==="
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw allow 443/udp
+ufw --force enable
+
+cat >/etc/fail2ban/jail.d/sshd.local <<JAIL
+[sshd]
+enabled = true
+backend = systemd
+port = ssh
+maxretry = 5
+findtime = 10m
+bantime = 1h
+bantime.increment = true
+ignoreip = 127.0.0.1/8 ::1
+JAIL
+
+systemctl enable --now fail2ban
+systemctl restart fail2ban
 
 echo "=== Done ==="
 echo "Client: https://${CLIENT_DOMAIN}"
