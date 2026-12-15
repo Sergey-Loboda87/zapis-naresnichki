@@ -283,6 +283,15 @@ export function MasterRequestPage() {
   )
   const canPropose =
     request.status !== 'CONFIRMED' && request.status !== 'CANCELLED'
+  const pendingClientProposal = [...request.messages]
+    .reverse()
+    .find(
+      (message) =>
+        message.author === 'CLIENT' &&
+        Boolean(message.proposedDate) &&
+        Boolean(message.proposedStartTime) &&
+        !message.acceptedAt,
+    )
 
   return (
     <section className="space-y-6">
@@ -428,6 +437,44 @@ export function MasterRequestPage() {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {pendingClientProposal && request.status !== 'CANCELLED' && (
+        <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+          <div className="space-y-1">
+            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              Клиент предлагает время
+            </p>
+            <p className="text-lg font-medium">
+              {formatSlotDate(pendingClientProposal.proposedDate as string)},{' '}
+              {pendingClientProposal.proposedStartTime}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={acceptingMessageId === pendingClientProposal.id}
+              onClick={() => void handleAcceptProposal(pendingClientProposal)}
+            >
+              {acceptingMessageId === pendingClientProposal.id
+                ? 'Подтверждаем…'
+                : 'Подтвердить это время'}
+            </Button>
+            {canPropose && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={openProposalModal}
+              >
+                Предложить своё время
+              </Button>
+            )}
+          </div>
+          {acceptError && (
+            <p className="text-sm text-destructive">{acceptError}</p>
+          )}
         </div>
       )}
 

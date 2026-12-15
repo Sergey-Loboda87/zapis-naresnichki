@@ -6,6 +6,7 @@ export function isSlotConflictError(error: unknown) {
 
   return (
     code === 'P2004' ||
-    message.includes('request_slots_confirmed_no_overlap')
+    message.includes('request_slots_confirmed_no_overlap') ||
+    message.includes('request_slots_confirmed_start_unique')
   )
 }
