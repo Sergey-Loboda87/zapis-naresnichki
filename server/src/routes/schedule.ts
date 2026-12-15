@@ -637,7 +637,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
 
       notifyClient(item.id, {
         title: 'Мастер предложил время',
-        body: `Выберите удобный слот: ${item.service.title}`,
+        body: `${input.map((slot) => `${slot.date} ${slot.startTime}`).join(', ')} · ${item.service.title}`,
         url: `/sent/${item.publicToken}`,
         tag: `slots-${item.id}`,
       })

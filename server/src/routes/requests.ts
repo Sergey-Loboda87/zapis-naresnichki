@@ -149,7 +149,7 @@ export async function requestsRoutes(app: FastifyInstance) {
     notifyMaster(
       {
         title: 'Новая заявка',
-        body: `${input.clientName} · ${service.title}`,
+        body: `${input.clientName} · ${service.title} · ${input.desiredDate}${input.desiredTime ? `, ${input.desiredTime}` : ''}`,
         url: `/master/requests/${created.id}`,
         tag: `request-${created.id}`,
       },
@@ -344,7 +344,7 @@ export async function requestsRoutes(app: FastifyInstance) {
       notifyMaster(
         {
           title: 'Запись подтверждена',
-          body: `${item.clientName} · ${item.service.title}`,
+          body: `${item.clientName} · ${item.service.title} · ${slotDate} ${slot.startTime}`,
           url: `/master/requests/${item.id}`,
           tag: `confirmed-${item.id}`,
         },
@@ -441,7 +441,9 @@ export async function requestsRoutes(app: FastifyInstance) {
       notifyMaster(
         {
           title: notificationTitle,
-          body: `${item.clientName}: ${input.text}`,
+          body: input.proposedStartTime
+            ? `${item.clientName}: ${input.text} · ${input.proposedDate}, ${input.proposedStartTime}`
+            : `${item.clientName}: ${input.text}`,
           url: `/master/requests/${item.id}`,
           tag: `message-${item.id}`,
         },
