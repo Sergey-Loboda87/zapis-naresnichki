@@ -119,6 +119,8 @@ VAPID_PRIVATE_KEY=${VAPID_PRIVATE}
 VAPID_SUBJECT=mailto:admin@foxlashes.local
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
+REMINDER_TIME=09:00
+REMINDER_TIMEZONE=Asia/Vladivostok
 ENV
 
 cat >/root/foxlashes-credentials.txt <<CREDS
