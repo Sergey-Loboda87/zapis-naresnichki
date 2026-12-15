@@ -34,24 +34,31 @@ export function MasterDashboardPage() {
     id: string
     message: string
   } | null>(null)
-  const [clientFilter, setClientFilter] = useState('')
+  const [phoneFilter, setPhoneFilter] = useState('')
 
-  const clientOptions = useMemo(
+  const phoneOptions = useMemo(
     () =>
-      [...new Set(requests.map((item) => item.clientName))].sort((a, b) =>
+      [...new Set(requests.map((item) => item.contact))].sort((a, b) =>
         a.localeCompare(b, 'ru'),
       ),
     [requests],
   )
 
   const filteredRequests = useMemo(() => {
-    const query = clientFilter.trim().toLocaleLowerCase('ru-RU')
-    if (!query) return requests
+    const rawQuery = phoneFilter.trim()
+    if (!rawQuery) return requests
 
-    return requests.filter((item) =>
-      item.clientName.toLocaleLowerCase('ru-RU').includes(query),
-    )
-  }, [clientFilter, requests])
+    const digitsQuery = rawQuery.replace(/\D/g, '')
+    const lowerQuery = rawQuery.toLocaleLowerCase('ru-RU')
+
+    return requests.filter((item) => {
+      if (digitsQuery) {
+        return item.contact.replace(/\D/g, '').includes(digitsQuery)
+      }
+
+      return item.contact.toLocaleLowerCase('ru-RU').includes(lowerQuery)
+    })
+  }, [phoneFilter, requests])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -151,23 +158,24 @@ export function MasterDashboardPage() {
       {!loading && !error && requests.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
           <label className="min-w-56 flex-1 space-y-1.5 text-sm font-medium">
-            <span>Клиент</span>
+            <span>Телефон клиента</span>
             <input
-              value={clientFilter}
-              onChange={(event) => setClientFilter(event.target.value)}
-              list="master-client-list"
-              placeholder="Начните вводить имя"
+              value={phoneFilter}
+              onChange={(event) => setPhoneFilter(event.target.value)}
+              inputMode="tel"
+              list="master-phone-list"
+              placeholder="Начните вводить номер"
               className={inputClass}
             />
-            <datalist id="master-client-list">
-              {clientOptions.map((name) => (
-                <option key={name} value={name} />
+            <datalist id="master-phone-list">
+              {phoneOptions.map((phone) => (
+                <option key={phone} value={phone} />
               ))}
             </datalist>
           </label>
 
-          {clientFilter && (
-            <Button variant="outline" onClick={() => setClientFilter('')}>
+          {phoneFilter && (
+            <Button variant="outline" onClick={() => setPhoneFilter('')}>
               Сбросить
             </Button>
           )}
@@ -201,9 +209,9 @@ export function MasterDashboardPage() {
         filteredRequests.length === 0 && (
           <div className="space-y-3 rounded-2xl border border-dashed bg-card p-6">
             <p className="text-sm text-muted-foreground">
-              По клиенту «{clientFilter.trim()}» заявок нет.
+              По номеру «{phoneFilter.trim()}» заявок нет.
             </p>
-            <Button variant="outline" onClick={() => setClientFilter('')}>
+            <Button variant="outline" onClick={() => setPhoneFilter('')}>
               Показать всех
             </Button>
           </div>
