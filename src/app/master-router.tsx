@@ -7,6 +7,11 @@ const MasterCalendarPage = lazy(() =>
     default: module.MasterCalendarPage,
   })),
 )
+const InstallPage = lazy(() =>
+  import('@/pages/InstallPage').then((module) => ({
+    default: module.InstallPage,
+  })),
+)
 const MasterDashboardPage = lazy(() =>
   import('@/pages/MasterDashboardPage').then((module) => ({
     default: module.MasterDashboardPage,
@@ -50,6 +55,17 @@ export const router = createBrowserRouter([
       { path: 'master/requests/:id', element: <MasterRequestPage /> },
       { path: 'master/calendar', element: <MasterCalendarPage /> },
       { path: 'master/schedule', element: <MasterSchedulePage /> },
+      {
+        path: 'master/install',
+        element: (
+          <InstallPage
+            appName="FOX Мастер"
+            shortName="FOX_LASHES"
+            description="Заявки клиентов, календарь записей и график работы мастера."
+            openPath="/master"
+          />
+        ),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

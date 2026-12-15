@@ -12,6 +12,11 @@ const CatalogPage = lazy(() =>
     default: module.CatalogPage,
   })),
 )
+const InstallPage = lazy(() =>
+  import('@/pages/InstallPage').then((module) => ({
+    default: module.InstallPage,
+  })),
+)
 const MyRequestsPage = lazy(() =>
   import('@/pages/MyRequestsPage').then((module) => ({
     default: module.MyRequestsPage,
@@ -49,6 +54,17 @@ export const router = createBrowserRouter([
       { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
       { path: 'profile', element: <ProfilePage /> },
+      {
+        path: 'install',
+        element: (
+          <InstallPage
+            appName="FOX_LASHES"
+            shortName="FOX_LASHES"
+            description="Каталог услуг, свободное время и запись на наращивание ресниц."
+            openPath="/"
+          />
+        ),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
