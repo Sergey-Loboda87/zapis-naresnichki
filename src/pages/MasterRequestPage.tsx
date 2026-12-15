@@ -623,29 +623,6 @@ export function MasterRequestPage() {
         acceptError={acceptError}
       />
 
-      {canPropose && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
-          <div className="space-y-1">
-            <p className="font-medium">
-              {proposedSlots.length > 0
-                ? 'Нужны другие варианты?'
-                : 'Предложить время клиенту'}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Выберите 1–4 свободных варианта — клиент подтвердит удобный.
-              {proposedSlots.length > 0
-                ? ' Новое предложение заменит текущее.'
-                : ''}
-            </p>
-          </div>
-          <Button type="button" onClick={openProposalModal}>
-            {proposedSlots.length > 0
-              ? 'Предложить другие слоты'
-              : 'Предложить слоты'}
-          </Button>
-        </div>
-      )}
-
       {proposalOpen && canPropose && (
         <div
           className="dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm"

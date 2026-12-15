@@ -31,6 +31,13 @@ export function RequestChat({
   acceptError,
 }: RequestChatProps) {
   const [text, setText] = useState('')
+  const hasPendingClientProposal = messages.some(
+    (message) =>
+      message.author === 'CLIENT' &&
+      Boolean(message.proposedDate) &&
+      Boolean(message.proposedStartTime) &&
+      !message.acceptedAt,
+  )
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,13 +55,28 @@ export function RequestChat({
 
   return (
     <div className="space-y-4 rounded-2xl border bg-card p-5">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Переписка</h2>
-        <p className="text-sm text-muted-foreground">
-          {viewer === 'CLIENT'
-            ? 'Напишите мастеру, если нужно уточнить время или детали.'
-            : 'Ответьте клиенту или подтвердите предложенное им время.'}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold">Переписка</h2>
+          <p className="text-sm text-muted-foreground">
+            {viewer === 'CLIENT'
+              ? 'Напишите мастеру, если нужно уточнить время или детали.'
+              : 'Ответьте клиенту или подтвердите предложенное им время.'}
+          </p>
+        </div>
+
+        {viewer === 'MASTER' &&
+          onProposeNewTime &&
+          !hasPendingClientProposal && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onProposeNewTime}
+            >
+              Предложить своё время
+            </Button>
+          )}
       </div>
 
       {messages.length === 0 ? (
