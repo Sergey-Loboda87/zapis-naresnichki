@@ -190,6 +190,14 @@ export async function pushRoutes(app: FastifyInstance) {
       return reply.code(401).send({ message: 'Требуется вход мастера' })
     }
 
+    if (audience === 'CLIENT' && !token) {
+      await prisma.pushSubscription.deleteMany({
+        where: { audience: 'CLIENT', endpoint },
+      })
+
+      return { ok: true }
+    }
+
     const resolved = await resolveRequestId(audience, token)
 
     if ('error' in resolved) {

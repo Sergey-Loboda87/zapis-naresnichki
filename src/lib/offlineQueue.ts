@@ -1,6 +1,7 @@
 import { isNetworkError } from '@/api/client'
 import { createRequest, type CreateRequestInput } from '@/api/requests'
 import { addRequestToken } from './requestTokens'
+import { syncClientPush } from '@/features/push/syncClientPush'
 
 const QUEUE_KEY = 'pending_request_queue'
 const MAX_QUEUE = 20
@@ -119,6 +120,7 @@ async function runFlush(): Promise<FlushQueueResult> {
       })
 
       addRequestToken(result.token)
+      void syncClientPush([result.token])
       sent += 1
       remaining = rest
       writeQueue(remaining)

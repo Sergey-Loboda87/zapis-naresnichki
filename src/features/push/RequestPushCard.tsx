@@ -6,8 +6,9 @@ const descriptions = {
   checking: 'Проверяем настройки…',
   unsupported: 'Браузер не поддерживает push-уведомления.',
   unconfigured: 'На сервере не настроены VAPID-ключи.',
-  disabled: 'Сообщим, когда мастер предложит время.',
-  enabled: 'Уведомления по этой заявке включены.',
+  disabled:
+    'Включите один раз — уведомления будут приходить по всем вашим заявкам.',
+  enabled: 'Уведомления включены для всех ваших заявок.',
 }
 
 export function RequestPushCard({ token }: { token: string }) {
@@ -18,7 +19,7 @@ export function RequestPushCard({ token }: { token: string }) {
     <div className="space-y-2 rounded-2xl border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium">Уведомления по заявке</p>
+          <p className="text-sm font-medium">Уведомления</p>
           <p className="text-xs text-muted-foreground">
             {descriptions[state]}
           </p>

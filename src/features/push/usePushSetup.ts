@@ -13,6 +13,11 @@ import {
   subscribeBrowserPush,
   type BrowserPushSubscription,
 } from '@/lib/push'
+import {
+  isClientPushOptedOut,
+  setClientPushOptedOut,
+  syncClientPush,
+} from './syncClientPush'
 
 export type PushSetupState =
   | 'checking'
@@ -57,6 +62,20 @@ export function usePushSetup(audience: PushAudience, token?: string) {
           return
         }
 
+        if (audience === 'CLIENT') {
+          if (isClientPushOptedOut()) {
+            if (!cancelled) setState('disabled')
+            return
+          }
+
+          if (token && Notification.permission === 'granted') {
+            await subscribePush(audience, current, token)
+
+            if (!cancelled) setState('enabled')
+            return
+          }
+        }
+
         const enabled = await fetchPushStatus(
           audience,
           current.endpoint,
@@ -97,6 +116,11 @@ export function usePushSetup(audience: PushAudience, token?: string) {
 
       await subscribePush(audience, nextSubscription, token)
 
+      if (audience === 'CLIENT') {
+        setClientPushOptedOut(false)
+        await syncClientPush()
+      }
+
       setSubscription(nextSubscription)
       setState('enabled')
     } catch (reason) {
@@ -115,7 +139,13 @@ export function usePushSetup(audience: PushAudience, token?: string) {
         subscription?.endpoint ??
         (await getPushSubscription())?.endpoint
 
-      if (endpoint) {
+      if (audience === 'CLIENT') {
+        setClientPushOptedOut(true)
+
+        if (endpoint) {
+          await unsubscribePush(audience, endpoint)
+        }
+      } else if (endpoint) {
         await unsubscribePush(audience, endpoint, token)
       }
 

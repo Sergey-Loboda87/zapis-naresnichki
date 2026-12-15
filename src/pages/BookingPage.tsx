@@ -13,6 +13,7 @@ import { createRequest } from '@/api/requests'
 import { Button } from '@/components/ui/button'
 import { useService } from '@/features/catalog/useServices'
 import { useClientProfile } from '@/features/profile/useClientProfile'
+import { syncClientPush } from '@/features/push/syncClientPush'
 import { saveClientProfile } from '@/lib/clientProfile'
 import { formatDate, todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
@@ -133,6 +134,7 @@ export function BookingPage() {
       const result = await createRequest(input)
 
       addRequestToken(result.token)
+      void syncClientPush([result.token])
       navigate(`/sent/${result.token}`)
     } catch (reason) {
       if (isNetworkError(reason)) {
