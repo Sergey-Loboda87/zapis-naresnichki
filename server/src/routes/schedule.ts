@@ -5,7 +5,6 @@ import { prisma } from '../db.js'
 import {
   computeStartSlots,
   DEFAULT_DAY_SCHEDULE,
-  findAvailableStart,
   timeToMinutes,
 } from '../lib/availability.js'
 import { isSlotConflictError } from '../lib/conflicts.js'
@@ -579,10 +578,6 @@ export async function scheduleRoutes(app: FastifyInstance) {
       }
 
       const today = todayIso()
-      const availabilityByDate = new Map<
-        string,
-        Awaited<ReturnType<typeof loadAvailability>>
-      >()
       const newSlots: Array<{
         requestId: string
         date: Date
@@ -599,38 +594,29 @@ export async function scheduleRoutes(app: FastifyInstance) {
             .send({ message: 'Нельзя предложить прошедшее время' })
         }
 
-        if (!availabilityByDate.has(slot.date)) {
-          availabilityByDate.set(slot.date, await loadAvailability(slot.date))
-        }
+        const conflict = await prisma.requestSlot.findFirst({
+          where: {
+            date: dateFromIso(slot.date),
+            status: 'CONFIRMED',
+            startTime: slot.startTime,
+            requestId: { not: item.id },
+          },
+          select: { id: true },
+        })
 
-        const availability = availabilityByDate.get(slot.date)
-        const match =
-          availability?.freeSlots.find(
-            (free) => free.startTime === slot.startTime,
-          ) ??
-          (availability
-            ? findAvailableStart(
-                availability.schedule,
-                availability.blocked,
-                availability.occupiedStartTimes,
-                slot.startTime,
-              )
-            : null)
-
-        if (!match) {
+        if (conflict) {
           return reply.code(400).send({
-            message:
-              'Это время недоступно: проверьте рабочий день, перерыв и занятые записи',
+            message: 'Это время уже занято. Выберите другое время.',
           })
         }
 
         newSlots.push({
           requestId: item.id,
           date: dateFromIso(slot.date),
-          startTime: match.startTime,
-          endTime: match.startTime,
-          startMin: timeToMinutes(match.startTime),
-          endMin: timeToMinutes(match.startTime),
+          startTime: slot.startTime,
+          endTime: slot.startTime,
+          startMin: timeToMinutes(slot.startTime),
+          endMin: timeToMinutes(slot.startTime),
         })
       }
 
@@ -770,23 +756,24 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(400).send({ message: 'Дата уже прошла' })
       }
 
-      const availability = await loadAvailability(dateIso, item.id)
-      const match =
-        availability.freeSlots.find(
-          (slot) => slot.startTime === message.proposedStartTime,
-        ) ??
-        findAvailableStart(
-          availability.schedule,
-          availability.blocked,
-          availability.occupiedStartTimes,
-          message.proposedStartTime as string,
-        )
+      const proposedStartTime = message.proposedStartTime as string
+      const conflict = await prisma.requestSlot.findFirst({
+        where: {
+          date: message.proposedDate,
+          status: 'CONFIRMED',
+          startTime: proposedStartTime,
+          requestId: { not: item.id },
+        },
+        select: { id: true },
+      })
 
-      if (!match) {
+      if (conflict) {
         return reply.code(409).send({
           message: 'Это время уже занято. Предложите другое.',
         })
       }
+
+      const match = { startTime: proposedStartTime }
 
       try {
         await prisma.$transaction([
@@ -888,23 +875,23 @@ export async function scheduleRoutes(app: FastifyInstance) {
         return reply.code(400).send({ message: 'Дата уже прошла' })
       }
 
-      const availability = await loadAvailability(input.date, item.id)
-      const match =
-        availability.freeSlots.find(
-          (slot) => slot.startTime === input.startTime,
-        ) ??
-        findAvailableStart(
-          availability.schedule,
-          availability.blocked,
-          availability.occupiedStartTimes,
-          input.startTime,
-        )
+      const conflict = await prisma.requestSlot.findFirst({
+        where: {
+          date: dateFromIso(input.date),
+          status: 'CONFIRMED',
+          startTime: input.startTime,
+          requestId: { not: item.id },
+        },
+        select: { id: true },
+      })
 
-      if (!match) {
+      if (conflict) {
         return reply.code(409).send({
-          message: 'Это время уже занято. Выберите другой слот.',
+          message: 'Это время уже занято. Выберите другое время.',
         })
       }
+
+      const match = { startTime: input.startTime }
 
       try {
         await prisma.$transaction([

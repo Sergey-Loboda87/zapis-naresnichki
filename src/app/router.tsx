@@ -2,11 +2,6 @@ import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from '@/app/layout/AppLayout'
 
-const AvailabilityPage = lazy(() =>
-  import('@/pages/AvailabilityPage').then((module) => ({
-    default: module.AvailabilityPage,
-  })),
-)
 const BookingPage = lazy(() =>
   import('@/pages/BookingPage').then((module) => ({
     default: module.BookingPage,
@@ -51,7 +46,6 @@ export const router = createBrowserRouter([
       { index: true, element: <CatalogPage /> },
       { path: 'service/:slug', element: <ServicePage /> },
       { path: 'booking/:slug', element: <BookingPage /> },
-      { path: 'calendar', element: <AvailabilityPage /> },
       { path: 'sent/:token?', element: <RequestSentPage /> },
       { path: 'requests', element: <MyRequestsPage /> },
       { path: 'profile', element: <ProfilePage /> },

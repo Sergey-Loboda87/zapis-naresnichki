@@ -215,12 +215,6 @@ export function BookingPage() {
           >
             ← Назад к услуге
           </Link>
-          <Link
-            to="/calendar"
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Свободное время мастера →
-          </Link>
         </div>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Запись: {service.title}

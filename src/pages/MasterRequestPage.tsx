@@ -8,7 +8,6 @@ import {
 } from '@/api/client'
 import {
   acceptClientTime,
-  fetchFreeSlots,
   fetchMasterRequest,
   proposeRequestSlots,
   rescheduleMasterRequest,
@@ -24,14 +23,12 @@ import {
   isoDateOnly,
   todayIso,
 } from '@/lib/date'
-import { formatDuration, formatPrice, formatTimeRange } from '@/lib/format'
+import { formatDuration, formatPrice } from '@/lib/format'
 import {
   requestStatusBadgeClass,
   requestStatusLabels,
 } from '@/lib/requestStatus'
-import { cn } from '@/lib/utils'
 import type { MasterRequestDetail, RequestMessage } from '@/types/request'
-import type { DayAvailability } from '@/types/schedule'
 
 const inputClass =
   'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
@@ -49,14 +46,6 @@ export function MasterRequestPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [selectedDate, setSelectedDate] = useState(todayIso())
-  const [availability, setAvailability] = useState<DayAvailability | null>(
-    null,
-  )
-  const [availabilityLoading, setAvailabilityLoading] = useState(false)
-  const [availabilityError, setAvailabilityError] = useState<string | null>(
-    null,
-  )
-  const [availabilityVersion, setAvailabilityVersion] = useState(0)
 
   const [proposalOpen, setProposalOpen] = useState(false)
   const [selectedSlots, setSelectedSlots] = useState<SelectedSlot[]>([])
@@ -128,70 +117,6 @@ export function MasterRequestPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [proposalOpen, proposing])
 
-  const requestId = request?.id
-
-  useEffect(() => {
-    if (!requestId || !selectedDate) return
-
-    let cancelled = false
-    setAvailabilityLoading(true)
-    setAvailabilityError(null)
-
-    fetchFreeSlots(requestId, selectedDate)
-      .then((data) => {
-        if (!cancelled) {
-          setAvailability(data)
-          setAvailabilityLoading(false)
-        }
-      })
-      .catch((reason) => {
-        if (cancelled) return
-
-        if (isUnauthorized(reason)) {
-          redirectToLogin()
-          return
-        }
-
-        setAvailabilityError(getErrorMessage(reason))
-        setAvailabilityLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [requestId, selectedDate, availabilityVersion, redirectToLogin])
-
-  function isSelected(date: string, startTime: string) {
-    return selectedSlots.some(
-      (slot) => slot.date === date && slot.startTime === startTime,
-    )
-  }
-
-  function toggleSlot(slot: { startTime: string }) {
-    setProposalError(null)
-
-    setSelectedSlots((slots) => {
-      const exists = slots.some(
-        (item) =>
-          item.date === selectedDate && item.startTime === slot.startTime,
-      )
-
-      if (exists) {
-        return slots.filter(
-          (item) =>
-            !(
-              item.date === selectedDate &&
-              item.startTime === slot.startTime
-            ),
-        )
-      }
-
-      if (slots.length >= 4) return slots
-
-      return [...slots, { date: selectedDate, startTime: slot.startTime }]
-    })
-  }
-
   function removeSlot(date: string, startTime: string) {
     setSelectedSlots((slots) =>
       slots.filter(
@@ -245,14 +170,12 @@ export function MasterRequestPage() {
       setRequest(updated)
       setSelectedSlots([])
       setProposalOpen(false)
-      setAvailabilityVersion((version) => version + 1)
     } catch (reason) {
       if (isUnauthorized(reason)) {
         redirectToLogin()
         return
       }
       setProposalError(getErrorMessage(reason))
-      setAvailabilityVersion((version) => version + 1)
     } finally {
       setProposing(false)
     }
@@ -297,8 +220,6 @@ export function MasterRequestPage() {
           confirmedDate >= todayIso() ? confirmedDate : todayIso(),
         )
       }
-
-      setAvailabilityVersion((version) => version + 1)
     } catch (reason) {
       if (isUnauthorized(reason)) {
         redirectToLogin()
@@ -323,14 +244,12 @@ export function MasterRequestPage() {
       })
       setRequest(updated)
       setRescheduleStart(null)
-      setAvailabilityVersion((version) => version + 1)
     } catch (reason) {
       if (isUnauthorized(reason)) {
         redirectToLogin()
         return
       }
       setRescheduleError(getErrorMessage(reason))
-      setAvailabilityVersion((version) => version + 1)
     } finally {
       setRescheduling(false)
     }
@@ -477,74 +396,6 @@ export function MasterRequestPage() {
 
           </div>
 
-          {availabilityLoading && (
-            <p className="text-sm text-muted-foreground">
-              Подбираем свободное время…
-            </p>
-          )}
-
-          {availabilityError && (
-            <div className="space-y-2">
-              <p className="text-sm text-destructive">{availabilityError}</p>
-              <Button
-                variant="outline"
-                onClick={() => setAvailabilityVersion((version) => version + 1)}
-              >
-                Повторить
-              </Button>
-            </div>
-          )}
-
-          {availability && !availabilityLoading && (
-            <div className="space-y-3">
-              <div className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">
-                {availability.schedule.isClosed ? (
-                  <span className="text-muted-foreground">
-                    День отмечен как выходной.
-                  </span>
-                ) : (
-                  <span>
-                    Рабочий день:{' '}
-                    {formatTimeRange(
-                      availability.schedule.startTime,
-                      availability.schedule.endTime,
-                    )}
-                  </span>
-                )}
-              </div>
-
-              {availability.slots.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  На этот день нет свободного времени нужной длительности.
-                </p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {availability.slots.map((slot) => {
-                    const selected = rescheduleStart === slot.startTime
-
-                    return (
-                      <button
-                        key={slot.startTime}
-                        type="button"
-                        onClick={() =>
-                          setRescheduleStart(selected ? null : slot.startTime)
-                        }
-                        className={cn(
-                          'h-9 rounded-lg border px-2 text-sm transition-colors',
-                          selected
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'bg-background hover:bg-accent/60',
-                        )}
-                      >
-                        {slot.startTime}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
           {rescheduleError && (
             <p className="text-sm text-destructive">{rescheduleError}</p>
           )}
@@ -675,117 +526,6 @@ export function MasterRequestPage() {
                   Добавить время
                 </Button>
               </div>
-
-              {availabilityLoading && (
-                <p className="text-sm text-muted-foreground">
-                  Подбираем свободное время…
-                </p>
-              )}
-
-              {availabilityError && (
-                <div className="space-y-2">
-                  <p className="text-sm text-destructive">
-                    {availabilityError}
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setAvailabilityVersion((version) => version + 1)
-                    }
-                  >
-                    Повторить
-                  </Button>
-                </div>
-              )}
-
-              {availability && !availabilityLoading && (
-                <div className="space-y-3">
-                  <div className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">
-                    {availability.schedule.isClosed ? (
-                      <span className="text-muted-foreground">
-                        День отмечен как выходной.
-                      </span>
-                    ) : (
-                      <>
-                        <span>
-                          Рабочий день:{' '}
-                          {formatTimeRange(
-                            availability.schedule.startTime,
-                            availability.schedule.endTime,
-                          )}
-                        </span>
-                        {availability.schedule.breakStart &&
-                          availability.schedule.breakEnd && (
-                            <span className="text-muted-foreground">
-                              {' '}
-                              · перерыв{' '}
-                              {formatTimeRange(
-                                availability.schedule.breakStart,
-                                availability.schedule.breakEnd,
-                              )}
-                            </span>
-                          )}
-                      </>
-                    )}
-                  </div>
-
-                  {availability.busy.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Занято вручную:{' '}
-                      {availability.busy
-                        .map((block) =>
-                          `${formatTimeRange(block.startTime, block.endTime)}${block.reason ? ` (${block.reason})` : ''}`,
-                        )
-                        .join(', ')}
-                    </p>
-                  )}
-
-                  {availability.confirmed.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Подтверждённые записи:{' '}
-                      {availability.confirmed
-                        .map(
-                          (slot) =>
-                            `${slot.startTime} (${slot.clientName})`,
-                        )
-                        .join(', ')}
-                    </p>
-                  )}
-
-                  {availability.slots.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      На этот день свободного времени нет. Выберите другой
-                      день.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {availability.slots.map((slot) => {
-                        const selected = isSelected(
-                          selectedDate,
-                          slot.startTime,
-                        )
-
-                        return (
-                          <button
-                            key={slot.startTime}
-                            type="button"
-                            onClick={() => toggleSlot(slot)}
-                            disabled={!selected && selectedSlots.length >= 4}
-                            className={cn(
-                              'h-9 rounded-lg border px-2 text-sm transition-colors disabled:opacity-40',
-                              selected
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'bg-background hover:bg-accent/60',
-                            )}
-                          >
-                            {slot.startTime}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
 
               {selectedSlots.length > 0 && (
                 <div className="space-y-2">
