@@ -17,9 +17,10 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
 }
 
 export const requestStatusBadgeClass: Record<RequestStatus, string> = {
-  NEW: 'bg-accent text-accent-foreground',
-  IN_PROGRESS: 'bg-secondary text-secondary-foreground',
-  SLOTS_PROPOSED: 'bg-primary/10 text-primary',
-  CONFIRMED: 'bg-primary text-primary-foreground',
-  CANCELLED: 'bg-destructive/10 text-destructive',
+  NEW: 'bg-accent/80 text-accent-foreground ring-1 ring-inset ring-primary/15',
+  IN_PROGRESS: 'bg-secondary text-secondary-foreground ring-1 ring-inset ring-border',
+  SLOTS_PROPOSED: 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/20',
+  CONFIRMED:
+    'bg-primary text-primary-foreground shadow-sm shadow-primary/20',
+  CANCELLED: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/20',
 }

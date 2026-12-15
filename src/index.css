@@ -3,48 +3,56 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f9f5ef;
-  --foreground: #2b241e;
-  --card: #fffdf9;
-  --card-foreground: #2b241e;
-  --popover: #fffdf9;
-  --popover-foreground: #2b241e;
-  --primary: #8a5a34;
-  --primary-foreground: #fffdf9;
-  --secondary: #f2eae0;
-  --secondary-foreground: #2b241e;
-  --muted: #f4ece3;
-  --muted-foreground: #8b7f74;
-  --accent: #ecd9c6;
-  --accent-foreground: #2b241e;
-  --destructive: #b4453c;
-  --destructive-foreground: #fffdf9;
-  --border: #e6dcd0;
-  --input: #d9cdbf;
-  --ring: #c08a5c;
-  --radius: 1rem;
+  --background: #f7f3ee;
+  --foreground: #261d17;
+  --card: #fffdfa;
+  --card-foreground: #261d17;
+  --popover: #fffdfa;
+  --popover-foreground: #261d17;
+  --primary: #8c5a3c;
+  --primary-foreground: #fffaf5;
+  --secondary: #f2e9df;
+  --secondary-foreground: #3a2a20;
+  --muted: #f1e8df;
+  --muted-foreground: #847569;
+  --accent: #f5e0d3;
+  --accent-foreground: #4a2f20;
+  --destructive: #c04a3f;
+  --destructive-foreground: #fffaf5;
+  --border: #e9dfd4;
+  --input: #e3d6c9;
+  --ring: #a9714b;
+  --radius: 1.25rem;
+  --surface-shadow: 0 1px 2px rgb(38 29 23 / 0.04),
+    0 20px 45px -32px rgb(38 29 23 / 0.28);
+  --surface-shadow-hover: 0 2px 4px rgb(38 29 23 / 0.05),
+    0 28px 60px -34px rgb(38 29 23 / 0.38);
 }
 
 .dark {
-  --background: #1c1713;
-  --foreground: #f3ebe1;
-  --card: #241d18;
-  --card-foreground: #f3ebe1;
-  --popover: #241d18;
-  --popover-foreground: #f3ebe1;
-  --primary: #c08a5c;
-  --primary-foreground: #1c1713;
-  --secondary: #2b221c;
-  --secondary-foreground: #f3ebe1;
-  --muted: #2b221c;
-  --muted-foreground: #a99a8b;
-  --accent: #3a2c22;
-  --accent-foreground: #f3ebe1;
-  --destructive: #d06056;
-  --destructive-foreground: #1c1713;
-  --border: #3a3029;
-  --input: #4a3d33;
-  --ring: #c08a5c;
+  --background: #14100d;
+  --foreground: #f5ede5;
+  --card: #1e1814;
+  --card-foreground: #f5ede5;
+  --popover: #1e1814;
+  --popover-foreground: #f5ede5;
+  --primary: #d59b6d;
+  --primary-foreground: #1a120d;
+  --secondary: #2a211b;
+  --secondary-foreground: #f5ede5;
+  --muted: #251e18;
+  --muted-foreground: #b2a394;
+  --accent: #3b2a20;
+  --accent-foreground: #f5ede5;
+  --destructive: #e07066;
+  --destructive-foreground: #1a120d;
+  --border: #332922;
+  --input: #40342b;
+  --ring: #d59b6d;
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 0.25),
+    0 24px 50px -30px rgb(0 0 0 / 0.65);
+  --surface-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.3),
+    0 32px 64px -32px rgb(0 0 0 / 0.75);
 }
 
 @theme inline {
@@ -97,6 +105,17 @@
   }
 }
 
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .dialog-overlay {
   animation: dialog-overlay-in 180ms ease-out;
 }
@@ -112,15 +131,112 @@
 
   html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100dvh;
+    background-image:
+      radial-gradient(
+        1100px 620px at 88% -12%,
+        color-mix(in srgb, var(--accent) 62%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        900px 520px at -12% 8%,
+        color-mix(in srgb, var(--primary) 11%, transparent),
+        transparent 58%
+      );
+    background-attachment: fixed;
   }
 
   h1,
   h2,
   h3 {
     @apply font-display;
+    letter-spacing: -0.01em;
   }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 28%, transparent);
+    color: var(--foreground);
+  }
+}
+
+/* Объёмные поверхности и мягкие тени для всех карточек */
+.bg-card {
+  box-shadow: var(--surface-shadow);
+}
+
+.rounded-2xl {
+  border-radius: 1.5rem;
+}
+
+.rounded-xl {
+  border-radius: 1.05rem;
+}
+
+h1 {
+  text-wrap: balance;
+}
+
+main > section {
+  animation: soft-rise 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Современные поля ввода */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-radius: 0.9rem;
+  background-color: color-mix(in srgb, var(--card) 86%, transparent);
+  box-shadow: inset 0 1px 2px rgb(38 29 23 / 0.04);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.dark
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  background-color: var(--card);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 20%, transparent);
+  outline: none;
+}
+
+::placeholder {
+  color: color-mix(in srgb, var(--muted-foreground) 82%, transparent);
+}
+
+/* Тонкий скроллбар */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent)
+    transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+  background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
 }

@@ -33,10 +33,10 @@ export function ServicePage() {
         <img
           src={service.photoUrl}
           alt={`Работа мастера: ${service.title}`}
-          className="aspect-square w-full rounded-2xl border object-cover"
+          className="aspect-square w-full rounded-[2rem] border border-border/70 object-cover shadow-[var(--surface-shadow-hover)]"
         />
       ) : (
-        <div className="aspect-square w-full rounded-2xl border bg-secondary" />
+        <div className="aspect-square w-full rounded-[2rem] border bg-secondary shadow-[var(--surface-shadow)]" />
       )}
 
       <div className="space-y-5">
@@ -49,7 +49,7 @@ export function ServicePage() {
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           {service.title}
         </h1>
-        <p className="text-2xl font-medium text-primary">
+        <p className="inline-flex rounded-full bg-primary/10 px-4 py-1.5 text-2xl font-semibold text-primary">
           {formatPrice(service.price)}
         </p>
         <p className="text-muted-foreground">{service.description}</p>
