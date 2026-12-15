@@ -13,6 +13,7 @@ interface RequestChatProps {
   error?: string | null
   disabled?: boolean
   onAcceptProposal?: (message: RequestMessage) => void
+  onProposeNewTime?: () => void
   acceptingMessageId?: string | null
   acceptError?: string | null
 }
@@ -25,6 +26,7 @@ export function RequestChat({
   error,
   disabled = false,
   onAcceptProposal,
+  onProposeNewTime,
   acceptingMessageId,
   acceptError,
 }: RequestChatProps) {
@@ -122,6 +124,20 @@ export function RequestChat({
                           {acceptingMessageId === message.id
                             ? 'Подтверждаем…'
                             : 'Подтвердить это время'}
+                        </Button>
+                      )}
+
+                    {viewer === 'MASTER' &&
+                      message.author === 'CLIENT' &&
+                      !message.acceptedAt &&
+                      !onAcceptProposal &&
+                      onProposeNewTime && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={onProposeNewTime}
+                        >
+                          Предложить новое время
                         </Button>
                       )}
                   </div>
