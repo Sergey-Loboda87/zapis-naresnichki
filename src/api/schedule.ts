@@ -100,6 +100,17 @@ export async function acceptClientTime(requestId: string, messageId: string) {
   return data
 }
 
+export async function confirmMasterDesiredTime(
+  requestId: string,
+  startTime: string,
+) {
+  const { data } = await api.post<MasterRequestDetail>(
+    `/master/requests/${encodeURIComponent(requestId)}/confirm-desired-time`,
+    { startTime },
+  )
+  return data
+}
+
 export async function rescheduleMasterRequest(
   requestId: string,
   input: { date: string; startTime: string },

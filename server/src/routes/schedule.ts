@@ -77,6 +77,10 @@ const rescheduleSchema = z.object({
   startTime: timeSchema,
 })
 
+const confirmDesiredTimeSchema = z.object({
+  startTime: timeSchema,
+})
+
 function todayIso() {
   const now = new Date()
   const offset = now.getTimezoneOffset()
@@ -822,6 +826,109 @@ export async function scheduleRoutes(app: FastifyInstance) {
       notifyClient(item.id, {
         title: isReschedule ? 'Запись перенесена' : 'Запись подтверждена',
         body: `${dateIso}, ${match.startTime}`,
+        url: `/sent/${item.publicToken}`,
+        tag: `confirmed-${item.id}`,
+      })
+
+      return findMasterRequest(item.id)
+    },
+  )
+
+  app.post<{ Params: { id: string } }>(
+    '/api/master/requests/:id/confirm-desired-time',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const parsed = confirmDesiredTimeSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return reply.code(400).send({ message: 'Укажите корректное время' })
+      }
+
+      const item = await prisma.request.findUnique({
+        where: { id: request.params.id },
+        select: {
+          id: true,
+          status: true,
+          publicToken: true,
+          desiredDate: true,
+          service: { select: { title: true } },
+        },
+      })
+
+      if (!item) {
+        return reply.code(404).send({ message: 'Заявка не найдена' })
+      }
+
+      if (item.status === 'CANCELLED') {
+        return reply.code(409).send({ message: 'Заявка отменена' })
+      }
+
+      if (item.status === 'CONFIRMED') {
+        return reply.code(409).send({ message: 'Заявка уже подтверждена' })
+      }
+
+      const dateIso = isoFromDate(item.desiredDate)
+
+      if (dateIso < todayIso()) {
+        return reply.code(400).send({ message: 'Дата уже прошла' })
+      }
+
+      const { startTime } = parsed.data
+      const conflict = await prisma.requestSlot.findFirst({
+        where: {
+          date: item.desiredDate,
+          status: 'CONFIRMED',
+          startTime,
+          requestId: { not: item.id },
+        },
+        select: { id: true },
+      })
+
+      if (conflict) {
+        return reply.code(409).send({
+          message: 'Это время уже занято. Предложите другое время.',
+        })
+      }
+
+      try {
+        await prisma.$transaction([
+          prisma.requestSlot.deleteMany({ where: { requestId: item.id } }),
+          prisma.requestSlot.create({
+            data: {
+              requestId: item.id,
+              date: item.desiredDate,
+              startTime,
+              endTime: startTime,
+              startMin: timeToMinutes(startTime),
+              endMin: timeToMinutes(startTime),
+              status: 'CONFIRMED',
+            },
+          }),
+          prisma.requestMessage.create({
+            data: {
+              requestId: item.id,
+              author: 'MASTER',
+              text: `Подтверждаю запись на ${dateIso}, ${startTime}`,
+            },
+          }),
+          prisma.request.update({
+            where: { id: item.id },
+            data: { status: 'CONFIRMED' },
+          }),
+        ])
+      } catch (error) {
+        if (isSlotConflictError(error)) {
+          return reply.code(409).send({
+            message: 'Это время уже занято. Предложите другое время.',
+          })
+        }
+
+        throw error
+      }
+
+      notifyClient(item.id, {
+        title: 'Запись подтверждена',
+        body: `${dateIso}, ${startTime}`,
         url: `/sent/${item.publicToken}`,
         tag: `confirmed-${item.id}`,
       })

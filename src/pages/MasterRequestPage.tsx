@@ -8,6 +8,7 @@ import {
 } from '@/api/client'
 import {
   acceptClientTime,
+  confirmMasterDesiredTime,
   fetchMasterRequest,
   proposeRequestSlots,
   rescheduleMasterRequest,
@@ -38,6 +39,15 @@ interface SelectedSlot {
   startTime: string
 }
 
+function parseTimeValue(value: string | null) {
+  if (!value) return null
+
+  const match = value.match(/([01]?\d|2[0-3]):([0-5]\d)/)
+  if (!match) return null
+
+  return `${match[1].padStart(2, '0')}:${match[2]}`
+}
+
 export function MasterRequestPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -63,6 +73,8 @@ export function MasterRequestPage() {
   const [rescheduleStart, setRescheduleStart] = useState<string | null>(null)
   const [rescheduling, setRescheduling] = useState(false)
   const [rescheduleError, setRescheduleError] = useState<string | null>(null)
+  const [confirmingDesired, setConfirmingDesired] = useState(false)
+  const [desiredError, setDesiredError] = useState<string | null>(null)
 
   const redirectToLogin = useCallback(() => {
     clearMasterToken()
@@ -201,6 +213,34 @@ export function MasterRequestPage() {
     }
   }
 
+  async function handleConfirmDesired() {
+    if (!request) return
+
+    const startTime = parseTimeValue(request.desiredTime)
+    if (!startTime) return
+
+    setConfirmingDesired(true)
+    setDesiredError(null)
+
+    try {
+      const updated = await confirmMasterDesiredTime(request.id, startTime)
+      setRequest(updated)
+
+      const confirmedDate = isoDateOnly(updated.desiredDate)
+      setSelectedDate(
+        confirmedDate >= todayIso() ? confirmedDate : todayIso(),
+      )
+    } catch (reason) {
+      if (isUnauthorized(reason)) {
+        redirectToLogin()
+        return
+      }
+      setDesiredError(getErrorMessage(reason))
+    } finally {
+      setConfirmingDesired(false)
+    }
+  }
+
   async function handleAcceptProposal(message: RequestMessage) {
     if (!request) return
 
@@ -292,6 +332,11 @@ export function MasterRequestPage() {
         Boolean(message.proposedStartTime) &&
         !message.acceptedAt,
     )
+  const desiredStartTime = parseTimeValue(request.desiredTime)
+  const canConfirmDesired =
+    canPropose &&
+    Boolean(desiredStartTime) &&
+    isoDateOnly(request.desiredDate) >= todayIso()
 
   return (
     <section className="space-y-6">
@@ -352,6 +397,48 @@ export function MasterRequestPage() {
           </div>
         )}
       </div>
+
+      {canConfirmDesired && desiredStartTime && (
+        <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                Желаемое время клиента
+              </p>
+              <p className="text-lg font-medium">
+                {formatDate(request.desiredDate)} · {desiredStartTime}
+              </p>
+              {request.desiredTime?.trim() &&
+                request.desiredTime.trim() !== desiredStartTime && (
+                  <p className="text-sm text-muted-foreground">
+                    Клиент указал: {request.desiredTime}
+                  </p>
+                )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={confirmingDesired}
+                onClick={() => void handleConfirmDesired()}
+              >
+                {confirmingDesired ? 'Подтверждаем…' : 'Подтвердить это время'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={openProposalModal}
+              >
+                Предложить своё время
+              </Button>
+            </div>
+          </div>
+          {desiredError && (
+            <p className="rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+              {desiredError}
+            </p>
+          )}
+        </div>
+      )}
 
       {confirmedSlot && (
         <div className="space-y-1 rounded-2xl border border-primary/30 bg-primary/5 p-5">
