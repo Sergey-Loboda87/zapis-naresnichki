@@ -32,11 +32,12 @@ function New-Ico([string]$PngPath, [string]$IcoPath) {
   $stream.Dispose()
 }
 
-$iconSource = Join-Path $root 'public\icons\pwa-192x192.png'
+$clientIconSource = Join-Path $root 'public\icons\pwa-192x192.png'
+$masterIconSource = Join-Path $root 'public\icons\master-192x192.png'
 $clientIcon = Join-Path $localDir 'client.ico'
 $masterIcon = Join-Path $localDir 'master.ico'
-New-Ico $iconSource $clientIcon
-New-Ico $iconSource $masterIcon
+New-Ico $clientIconSource $clientIcon
+New-Ico $masterIconSource $masterIcon
 
 $shell = New-Object -ComObject WScript.Shell
 

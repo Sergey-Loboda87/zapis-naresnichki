@@ -67,6 +67,24 @@ const masterManifest: Partial<ManifestOptions> = {
   short_name: 'FOX Мастер',
   description: 'Заявки, переписка, календарь занятости и свободные слоты.',
   start_url: '/master',
+  icons: [
+    {
+      src: '/icons/master-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+    },
+    {
+      src: '/icons/master-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+    },
+    {
+      src: '/icons/master-maskable-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ],
 }
 
 function masterApp(): Plugin {
@@ -81,6 +99,10 @@ function masterApp(): Plugin {
             '<title>FOX_LASHES — панель мастера</title>',
           )
           .replace('content="FOX_LASHES"', 'content="FOX Мастер"')
+          .replace(
+            'href="/icons/apple-touch-icon.png"',
+            'href="/icons/master-apple-touch-icon.png"',
+          )
           .replace(
             'content="Запись на наращивание ресниц: каталог услуг, свободные окна и заявка онлайн."',
             'content="Панель мастера: заявки, переписка, календарь занятости и свободные слоты."',
