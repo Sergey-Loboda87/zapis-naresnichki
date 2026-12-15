@@ -22,7 +22,6 @@ import { formatDate, todayIso } from '@/lib/date'
 import { formatDuration, formatPrice } from '@/lib/format'
 import { enqueueRequest } from '@/lib/offlineQueue'
 import { addRequestToken } from '@/lib/requestTokens'
-import { STANDARD_SLOT_STARTS } from '@/lib/slots'
 
 const bookingSchema = z.object({
   clientName: z
@@ -41,11 +40,9 @@ const bookingSchema = z.object({
     .refine((value) => value >= todayIso(), 'Дата не может быть в прошлом'),
   desiredTime: z
     .string()
-    .optional()
-    .refine(
-      (value) => !value || STANDARD_SLOT_STARTS.includes(value),
-      'Недопустимое время',
-    ),
+    .trim()
+    .max(100, 'Не больше 100 символов')
+    .optional(),
   comment: z
     .string()
     .trim()
@@ -71,7 +68,7 @@ export function BookingPage() {
     /^\d{4}-\d{2}-\d{2}$/.test(queryDate) && queryDate >= todayIso()
       ? queryDate
       : ''
-  const initialTime = STANDARD_SLOT_STARTS.includes(queryTime)
+  const initialTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(queryTime)
     ? queryTime
     : ''
   const [queued, setQueued] = useState<{
@@ -306,17 +303,18 @@ export function BookingPage() {
 
           <label className="space-y-1.5 text-sm font-medium">
             <span>Желаемое время</span>
-            <select
+            <input
               {...register('desiredTime')}
+              type="text"
+              maxLength={100}
+              placeholder="Например: после 17:00 или 14:30"
               className={inputClass}
-            >
-              <option value="">Любое</option>
-              {STANDARD_SLOT_STARTS.map((time) => (
-                <option key={time} value={time}>
-                  {time}
-                </option>
-              ))}
-            </select>
+            />
+            {errors.desiredTime && (
+              <span className="block text-xs text-destructive">
+                {errors.desiredTime.message}
+              </span>
+            )}
           </label>
         </div>
 

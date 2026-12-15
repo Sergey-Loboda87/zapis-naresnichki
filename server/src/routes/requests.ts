@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db.js'
-import { STANDARD_SLOT_STARTS } from '../lib/availability.js'
 import { isSlotConflictError } from '../lib/conflicts.js'
 import { notifyMaster } from '../lib/push.js'
 
@@ -30,7 +29,8 @@ const createRequestSchema = z.object({
   desiredDate: z.string().refine(isIsoDate, 'Некорректная дата'),
   desiredTime: z
     .string()
-    .refine((value) => STANDARD_SLOT_STARTS.includes(value), 'Недопустимое время')
+    .trim()
+    .max(100, 'Слишком длинное желаемое время')
     .optional(),
   comment: z.string().trim().max(500).optional(),
 })
@@ -377,15 +377,6 @@ export async function requestsRoutes(app: FastifyInstance) {
         return reply
           .code(400)
           .send({ message: 'Укажите дату и время предложения' })
-      }
-
-      if (
-        input.proposedStartTime &&
-        !STANDARD_SLOT_STARTS.includes(input.proposedStartTime)
-      ) {
-        return reply
-          .code(400)
-          .send({ message: 'Выберите одно из стандартных времён' })
       }
 
       if (input.proposedDate && input.proposedDate < todayIso()) {

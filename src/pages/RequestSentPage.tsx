@@ -113,7 +113,7 @@ export function RequestSentPage() {
     setCounterText('')
     setCounterDate(desired >= todayIso() ? desired : todayIso())
     setCounterTime(
-      request?.desiredTime && STANDARD_SLOT_STARTS.includes(request.desiredTime)
+      request?.desiredTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(request.desiredTime)
         ? request.desiredTime
         : STANDARD_SLOT_STARTS[0],
     )
@@ -171,11 +171,7 @@ export function RequestSentPage() {
 
     setRescheduleOpen(true)
     setRescheduleDate(slotDate >= todayIso() ? slotDate : todayIso())
-    setRescheduleTime(
-      STANDARD_SLOT_STARTS.includes(slot.startTime)
-        ? slot.startTime
-        : STANDARD_SLOT_STARTS[0],
-    )
+    setRescheduleTime(slot.startTime || STANDARD_SLOT_STARTS[0])
     setRescheduleText('')
     setRescheduleError(null)
   }
@@ -361,19 +357,14 @@ export function RequestSentPage() {
 
                 <label className="space-y-1.5 text-sm font-medium">
                   <span>Новое время</span>
-                  <select
+                  <input
+                    type="time"
                     value={rescheduleTime}
                     onChange={(event) =>
                       setRescheduleTime(event.target.value)
                     }
                     className={inputClass}
-                  >
-                    {STANDARD_SLOT_STARTS.map((time) => (
-                      <option key={time} value={time}>
-                        {time}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
 
@@ -546,17 +537,12 @@ export function RequestSentPage() {
 
                 <label className="block space-y-2 text-sm font-medium">
                   <span>Время</span>
-                  <select
+                  <input
+                    type="time"
                     value={counterTime}
                     onChange={(event) => setCounterTime(event.target.value)}
                     className="h-11 w-full rounded-2xl border bg-background px-4 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
-                  >
-                    {STANDARD_SLOT_STARTS.map((time) => (
-                      <option key={time} value={time}>
-                        {time}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
 
