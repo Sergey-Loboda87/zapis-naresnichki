@@ -6,27 +6,29 @@ import {
 } from '@/lib/push'
 import { getRequestTokens } from '@/lib/requestTokens'
 
-const OPTOUT_KEY = 'client_push_optout'
-
-export function isClientPushOptedOut() {
-  return localStorage.getItem(OPTOUT_KEY) === '1'
-}
-
-export function setClientPushOptedOut(value: boolean) {
-  if (value) {
-    localStorage.setItem(OPTOUT_KEY, '1')
-  } else {
-    localStorage.removeItem(OPTOUT_KEY)
+export function requestClientPushPermission() {
+  try {
+    if (!isPushSupported()) return
+    if (Notification.permission === 'default') {
+      void Notification.requestPermission()
+    }
+  } catch {
+    // Запрос разрешения не должен мешать работе приложения.
   }
 }
 
 export async function syncClientPush(tokens?: string[]) {
   try {
-    if (!isPushSupported() || isClientPushOptedOut()) return
-    if (Notification.permission !== 'granted') return
+    if (!isPushSupported()) return
 
     const targets = (tokens ?? getRequestTokens()).filter(Boolean)
     if (targets.length === 0) return
+
+    if (Notification.permission === 'default') {
+      await Notification.requestPermission()
+    }
+
+    if (Notification.permission !== 'granted') return
 
     let subscription = await getPushSubscription()
 

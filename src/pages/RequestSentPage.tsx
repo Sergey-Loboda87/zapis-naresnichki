@@ -8,7 +8,6 @@ import {
   sendClientMessage,
 } from '@/api/requests'
 import { Button } from '@/components/ui/button'
-import { RequestPushCard } from '@/features/push/RequestPushCard'
 import { RequestChat } from '@/features/requests/RequestChat'
 import { formatDate, isoDateOnly, todayIso } from '@/lib/date'
 import { formatTimeRange } from '@/lib/format'
@@ -598,10 +597,6 @@ export function RequestSentPage() {
             </Button>
           )}
         </div>
-      )}
-
-      {token && request && request.status !== 'CANCELLED' && (
-        <RequestPushCard token={token} />
       )}
 
       <div className="flex flex-wrap gap-3">
