@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { CalendarDays, Clock, X } from 'lucide-react'
 import { getErrorMessage } from '@/api/client'
 import {
   cancelRequest,
@@ -76,6 +77,19 @@ export function RequestSentPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    if (!counterSlot) return
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !counterSending) {
+        setCounterSlot(null)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [counterSlot, counterSending])
 
   async function handleConfirm(slotId: string) {
     if (!token) return
@@ -457,7 +471,7 @@ export function RequestSentPage() {
 
       {counterSlot && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="counter-offer-title"
@@ -468,78 +482,116 @@ export function RequestSentPage() {
           <form
             onSubmit={handleCounterOffer}
             onClick={(event) => event.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border bg-card p-6 shadow-xl"
+            className="dialog-panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-primary/20 bg-card shadow-2xl ring-1 ring-black/5"
           >
-            <div className="space-y-1">
-              <h2
-                id="counter-offer-title"
-                className="text-lg font-semibold"
+            <div className="relative space-y-4 border-b border-border/70 bg-gradient-to-br from-primary/15 via-accent/40 to-transparent px-6 pb-5 pt-6">
+              <button
+                type="button"
+                aria-label="Закрыть"
+                disabled={counterSending}
+                onClick={() => setCounterSlot(null)}
+                className="absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-full border border-border/80 bg-background/80 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50"
               >
-                Предложить своё время
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Слот {formatDate(counterSlot.date)},{' '}
-                {formatTimeRange(counterSlot.startTime, counterSlot.endTime)} не
-                подходит. Напишите причину и выберите удобное время.
-              </p>
+                <X className="size-4" />
+              </button>
+
+              <div className="space-y-1 pr-10">
+                <p className="text-xs font-medium uppercase tracking-[0.25em] text-primary">
+                  FOX_LASHES
+                </p>
+                <h2
+                  id="counter-offer-title"
+                  className="text-3xl font-semibold leading-tight tracking-tight"
+                >
+                  Предложить своё время
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Напишите, что не подходит, и выберите удобный вариант.
+                </p>
+              </div>
+
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-primary/25 bg-background/75 px-3.5 py-1.5 text-sm shadow-sm">
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <CalendarDays className="size-4 text-primary" />
+                  {formatDate(counterSlot.date)}
+                </span>
+                <span className="text-muted-foreground">·</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <Clock className="size-4 text-primary" />
+                  {formatTimeRange(
+                    counterSlot.startTime,
+                    counterSlot.endTime,
+                  )}
+                </span>
+              </div>
             </div>
 
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>Почему не подходит</span>
-              <textarea
-                value={counterText}
-                onChange={(event) => setCounterText(event.target.value)}
-                rows={3}
-                maxLength={1000}
-                placeholder="Например: в это время работаю, удобнее после 17:00"
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              />
-            </label>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>Дата</span>
-                <input
-                  type="date"
-                  value={counterDate}
-                  min={todayIso()}
-                  onChange={(event) => setCounterDate(event.target.value)}
-                  className={inputClass}
+            <div className="space-y-5 px-6 py-5">
+              <label className="block space-y-2 text-sm font-medium">
+                <span>Почему не подходит</span>
+                <textarea
+                  value={counterText}
+                  onChange={(event) => setCounterText(event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  autoFocus
+                  placeholder="Например: в это время работаю, удобнее после 17:00"
+                  className="w-full resize-none rounded-2xl border bg-background px-4 py-3 text-sm leading-relaxed outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
                 />
               </label>
 
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>Время</span>
-                <select
-                  value={counterTime}
-                  onChange={(event) => setCounterTime(event.target.value)}
-                  className={inputClass}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-2 text-sm font-medium">
+                  <span>Дата</span>
+                  <input
+                    type="date"
+                    value={counterDate}
+                    min={todayIso()}
+                    onChange={(event) => setCounterDate(event.target.value)}
+                    className="h-11 w-full rounded-2xl border bg-background px-4 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                  />
+                </label>
+
+                <label className="block space-y-2 text-sm font-medium">
+                  <span>Время</span>
+                  <select
+                    value={counterTime}
+                    onChange={(event) => setCounterTime(event.target.value)}
+                    className="h-11 w-full rounded-2xl border bg-background px-4 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                  >
+                    {STANDARD_SLOT_STARTS.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {counterError && (
+                <p className="rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                  {counterError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2 border-t border-border/70 pt-4">
+                <Button
+                  type="submit"
+                  disabled={counterSending}
+                  className="h-10 rounded-full px-6"
                 >
-                  {STANDARD_SLOT_STARTS.map((time) => (
-                    <option key={time} value={time}>
-                      {time}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {counterError && (
-              <p className="text-sm text-destructive">{counterError}</p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={counterSending}>
-                {counterSending ? 'Отправляем…' : 'Отправить мастеру'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={counterSending}
-                onClick={() => setCounterSlot(null)}
-              >
-                Отмена
-              </Button>
+                  {counterSending ? 'Отправляем…' : 'Отправить мастеру'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={counterSending}
+                  onClick={() => setCounterSlot(null)}
+                  className="h-10 rounded-full px-5"
+                >
+                  Отмена
+                </Button>
+              </div>
             </div>
           </form>
         </div>
