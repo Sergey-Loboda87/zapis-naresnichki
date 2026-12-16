@@ -9,6 +9,7 @@ import {
 import {
   acceptClientTime,
   confirmMasterDesiredTime,
+  fetchFreeSlots,
   fetchMasterRequest,
   proposeRequestSlots,
   rescheduleMasterRequest,
@@ -29,7 +30,9 @@ import {
   requestStatusBadgeClass,
   requestStatusLabels,
 } from '@/lib/requestStatus'
+import { cn } from '@/lib/utils'
 import type { MasterRequestDetail, RequestMessage } from '@/types/request'
+import type { DayAvailability } from '@/types/schedule'
 
 const inputClass =
   'h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
@@ -62,6 +65,14 @@ export function MasterRequestPage() {
   const [customTime, setCustomTime] = useState('10:00')
   const [proposing, setProposing] = useState(false)
   const [proposalError, setProposalError] = useState<string | null>(null)
+  const [availability, setAvailability] = useState<DayAvailability | null>(
+    null,
+  )
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  )
+  const [availabilityVersion, setAvailabilityVersion] = useState(0)
 
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
@@ -117,6 +128,43 @@ export function MasterRequestPage() {
   }, [loadRequest])
 
   useEffect(() => {
+    if (!proposalOpen || !request?.id || !selectedDate) return
+
+    let cancelled = false
+    setAvailabilityLoading(true)
+    setAvailabilityError(null)
+
+    fetchFreeSlots(request.id, selectedDate)
+      .then((data) => {
+        if (!cancelled) {
+          setAvailability(data)
+          setAvailabilityLoading(false)
+        }
+      })
+      .catch((reason) => {
+        if (cancelled) return
+
+        if (isUnauthorized(reason)) {
+          redirectToLogin()
+          return
+        }
+
+        setAvailabilityError(getErrorMessage(reason))
+        setAvailabilityLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    proposalOpen,
+    request?.id,
+    selectedDate,
+    availabilityVersion,
+    redirectToLogin,
+  ])
+
+  useEffect(() => {
     if (!proposalOpen) return
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -135,6 +183,28 @@ export function MasterRequestPage() {
         (slot) => !(slot.date === date && slot.startTime === startTime),
       ),
     )
+  }
+
+  function toggleFreeSlot(startTime: string) {
+    const exists = selectedSlots.some(
+      (slot) => slot.date === selectedDate && slot.startTime === startTime,
+    )
+
+    if (exists) {
+      removeSlot(selectedDate, startTime)
+      return
+    }
+
+    if (selectedSlots.length >= 4) {
+      setProposalError('Можно предложить не больше 4 вариантов')
+      return
+    }
+
+    setSelectedSlots((slots) => [
+      ...slots,
+      { date: selectedDate, startTime },
+    ])
+    setProposalError(null)
   }
 
   function addCustomSlot() {
@@ -614,9 +684,8 @@ export function MasterRequestPage() {
                   : 'Предложить слоты'}
               </h2>
               <p className="text-sm text-muted-foreground">
-                Выберите 1–4 свободных варианта на любые дни. Можно взять
-                быстрый старт или указать точное время, когда мастер сможет
-                принять клиента.
+                Добавьте от 1 до 4 вариантов времени — на один день или на
+                разные даты. Клиент увидит все варианты и выберет удобный.
                 {proposedSlots.length > 0
                   ? ' Новое предложение заменит текущее.'
                   : ''}
@@ -637,6 +706,77 @@ export function MasterRequestPage() {
                   className={inputClass}
                 />
               </label>
+
+              <div className="space-y-2">
+                <p className="text-sm font-medium">
+                  Свободное время на день
+                </p>
+
+                {availabilityLoading && (
+                  <p className="text-xs text-muted-foreground">
+                    Подбираем свободное время…
+                  </p>
+                )}
+
+                {availabilityError && (
+                  <div className="space-y-2">
+                    <p className="text-xs text-destructive">
+                      {availabilityError}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAvailabilityError(null)
+                        setAvailabilityVersion((value) => value + 1)
+                      }}
+                    >
+                      Повторить
+                    </Button>
+                  </div>
+                )}
+
+                {availability && !availabilityLoading && (
+                  availability.slots.length === 0 ? (
+                    <p className="rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">
+                      На этот день свободного времени нет. Выберите другой
+                      день или укажите точное время ниже.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {availability.slots.map((slot) => {
+                        const selected = selectedSlots.some(
+                          (item) =>
+                            item.date === selectedDate &&
+                            item.startTime === slot.startTime,
+                        )
+
+                        return (
+                          <button
+                            key={slot.startTime}
+                            type="button"
+                            onClick={() => toggleFreeSlot(slot.startTime)}
+                            className={cn(
+                              'h-9 rounded-lg border px-2 text-sm transition-colors',
+                              selected
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'bg-background hover:bg-accent/60',
+                            )}
+                          >
+                            {slot.startTime}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  Можно выбрать несколько времён — до 4 вариантов. Для другого
+                  дня смените дату и добавьте ещё.
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-3">
                 <label className="block w-36 space-y-1.5 text-sm font-medium">
